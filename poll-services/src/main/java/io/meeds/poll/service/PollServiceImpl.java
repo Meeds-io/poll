@@ -27,6 +27,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.portal.config.UserACL;
 import org.exoplatform.social.core.activity.model.ActivityFile;
 import org.exoplatform.social.core.activity.model.ExoSocialActivity;
@@ -41,6 +42,8 @@ import org.exoplatform.social.core.space.spi.SpaceService;
 
 import io.meeds.poll.model.Poll;
 import io.meeds.poll.model.PollOption;
+import io.meeds.poll.model.PollOptionView;
+import io.meeds.poll.model.PollView;
 import io.meeds.poll.model.PollVote;
 import io.meeds.poll.storage.PollStorage;
 import io.meeds.poll.utils.PollUtils;
@@ -102,6 +105,31 @@ public class PollServiceImpl implements PollService {
     return poll;
   }
   
+  @Override
+  public PollView getPollView(long pollId, org.exoplatform.services.security.Identity currentIdentity) throws ObjectNotFoundException {
+    Poll poll = pollStorage.getPollById(pollId);
+    Space space = poll == null ? null : spaceService.getSpaceById(String.valueOf(poll.getSpaceId()));
+    if (poll == null || !canViewPoll(space, currentIdentity)) {
+      throw new ObjectNotFoundException(String.format("Poll %s not found for user %s", pollId, currentIdentity.getUserId()));
+    }
+    long currentUserIdentityId = PollUtils.getUserIdentityId(identityManager, currentIdentity.getUserId());
+    List<PollOptionView> options = pollStorage.getPollOptionsByPollId(pollId)
+                                              .stream()
+                                              .map(option -> new PollOptionView(option.getId(),
+                                                                                option.getDescription(),
+                                                                                pollStorage.countPollOptionTotalVotesByUser(option.getId(),
+                                                                                                                            currentUserIdentityId) > 0,
+                                                                                pollStorage.countPollOptionTotalVotes(option.getId())))
+                                              .toList();
+    Identity creator = identityManager.getIdentity(String.valueOf(poll.getCreatorId()));
+    return new PollView(poll.getId(),
+                        poll.getQuestion(),
+                        poll.getEndDate(),
+                        creator == null ? null : creator.getRemoteId(),
+                        !poll.getEndDate().after(new Date()),
+                        options);
+  }
+
   /**
    * {@inheritDoc}
    */

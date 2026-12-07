@@ -18,11 +18,13 @@
  */
 package io.meeds.poll.service;
 
+import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.services.security.Identity;
 import org.exoplatform.social.core.activity.model.ActivityFile;
 
 import io.meeds.poll.model.Poll;
 import io.meeds.poll.model.PollOption;
+import io.meeds.poll.model.PollView;
 import io.meeds.poll.model.PollVote;
 import org.exoplatform.social.core.space.model.Space;
 
@@ -76,6 +78,19 @@ public interface PollService {
    * @throws IllegalAccessException when the current user is not authorized to get a {@link Poll}
    */
   Poll getPollById(long pollId, Identity currentIdentity) throws IllegalAccessException;
+
+  /**
+   * Retrieves a poll as seen by a user: what the user did (voted options) and
+   * what the user may see (votes of the options).
+   *
+   * @param pollId technical identifier of a {@link Poll}
+   * @param currentIdentity User identity getting the {@link Poll}
+   * @return the {@link PollView} of the poll for this user
+   * @throws ObjectNotFoundException when the poll doesn't exist or when the
+   *           user is not allowed to view it, so that the existence of a poll
+   *           is not revealed
+   */
+  PollView getPollView(long pollId, Identity currentIdentity) throws ObjectNotFoundException;
 
   /**
    * Retrieves the identifier of the space a poll was posted in. No access

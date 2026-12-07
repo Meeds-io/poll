@@ -38,6 +38,7 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
+import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.social.core.activity.model.ExoSocialActivity;
 import org.exoplatform.social.core.manager.ActivityManager;
 
@@ -48,6 +49,7 @@ import io.meeds.poll.dao.PollOptionDAO;
 import io.meeds.poll.dao.PollVoteDAO;
 import io.meeds.poll.model.Poll;
 import io.meeds.poll.model.PollOption;
+import io.meeds.poll.model.PollView;
 import io.meeds.poll.model.PollVote;
 import io.meeds.poll.utils.PollUtils;
 import io.meeds.spring.AvailableIntegration;
@@ -550,5 +552,78 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
 
     // Then
     assertTrue(didVote);
+  }
+
+  @Test
+  public void getPollViewOfAnAbsentPoll() {
+    org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
+
+    assertThrows(ObjectNotFoundException.class, () -> pollService.getPollView(0L, testUser1Identity));
+  }
+
+  @Test
+  public void getPollViewOfAPollTheUserCannotView() throws IllegalAccessException {
+    org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    org.exoplatform.services.security.Identity testUser3Identity = new org.exoplatform.services.security.Identity(TESTUSER_3);
+    Poll createdPoll = createPollWithTwoOptions(testUser1Identity, endDate);
+
+    // TESTUSER_3 is not a member of the space: same answer as an absent poll
+    assertThrows(ObjectNotFoundException.class, () -> pollService.getPollView(createdPoll.getId(), testUser3Identity));
+  }
+
+  @Test
+  public void getPollViewIsPerViewer() throws Exception {
+    // Given
+    org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    org.exoplatform.services.security.Identity testUser2Identity = new org.exoplatform.services.security.Identity(TESTUSER_2);
+    Poll createdPoll = createPollWithTwoOptions(testUser1Identity, endDate);
+    List<PollOption> options = pollService.getPollOptionsByPollId(createdPoll.getId(), testUser1Identity);
+    pollService.vote(String.valueOf(options.get(0).getId()), space.getId(), testUser1Identity);
+    pollService.vote(String.valueOf(options.get(0).getId()), space.getId(), testUser2Identity);
+    pollService.vote(String.valueOf(options.get(1).getId()), space.getId(), testUser2Identity);
+
+    // When
+    PollView viewOfUser1 = pollService.getPollView(createdPoll.getId(), testUser1Identity);
+    PollView viewOfUser2 = pollService.getPollView(createdPoll.getId(), testUser2Identity);
+
+    // Then
+    assertEquals(createdPoll.getId(), viewOfUser1.getId());
+    assertEquals("q1", viewOfUser1.getQuestion());
+    assertEquals(endDate, viewOfUser1.getEndDate());
+    assertEquals(user1Identity.getRemoteId(), viewOfUser1.getCreator());
+    assertFalse(viewOfUser1.isClosed());
+    assertEquals(2, viewOfUser1.getOptions().size());
+    assertEquals(options.get(0).getId(), viewOfUser1.getOptions().get(0).getId());
+    assertEquals("pollOption1", viewOfUser1.getOptions().get(0).getDescription());
+    // Votes are the same for every viewer, "voted" depends on the viewer
+    assertEquals(2, viewOfUser1.getOptions().get(0).getVotes());
+    assertEquals(1, viewOfUser1.getOptions().get(1).getVotes());
+    assertEquals(true, viewOfUser1.getOptions().get(0).getVoted());
+    assertEquals(false, viewOfUser1.getOptions().get(1).getVoted());
+    assertEquals(2, viewOfUser2.getOptions().get(0).getVotes());
+    assertEquals(true, viewOfUser2.getOptions().get(0).getVoted());
+    assertEquals(true, viewOfUser2.getOptions().get(1).getVoted());
+  }
+
+  @Test
+  public void getPollViewOfAClosedPoll() throws Exception {
+    org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    Poll createdPoll = createPollWithTwoOptions(testUser1Identity, new Date(1508484583260L));
+
+    assertTrue(pollService.getPollView(createdPoll.getId(), testUser1Identity).isClosed());
+  }
+
+  private Poll createPollWithTwoOptions(org.exoplatform.services.security.Identity creator, Date pollEndDate) throws IllegalAccessException {
+    Poll poll = new Poll();
+    poll.setQuestion("q1");
+    poll.setCreatedDate(createdDate);
+    poll.setEndDate(pollEndDate);
+    poll.setCreatorId(Long.parseLong(user1Identity.getId()));
+    poll.setSpaceId(1L);
+    PollOption pollOption1 = new PollOption();
+    pollOption1.setDescription("pollOption1");
+    PollOption pollOption2 = new PollOption();
+    pollOption2.setDescription("pollOption2");
+    return pollService.createPoll(poll, new ArrayList<>(List.of(pollOption1, pollOption2)), space.getId(), MESSAGE, creator, new ArrayList<>());
   }
 }
