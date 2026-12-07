@@ -19,6 +19,7 @@
 package io.meeds.poll.utils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.ArrayList;
@@ -32,10 +33,15 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import io.meeds.kernel.test.KernelExtension;
 import io.meeds.poll.BasePollTest;
 import io.meeds.poll.model.Poll;
 import io.meeds.poll.model.PollOption;
+import io.meeds.poll.model.PollOptionView;
+import io.meeds.poll.model.PollView;
 import io.meeds.poll.rest.model.PollOptionRestEntity;
 import io.meeds.poll.rest.model.PollRestEntity;
 import io.meeds.spring.AvailableIntegration;
@@ -81,6 +87,54 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
     assertEquals(1, pollRestEntity.getId());
   }
   
+  @Test
+  public void testFromPollView() {
+    // Given
+    PollView pollView = new PollView(1L,
+                                     "q1",
+                                     endDate,
+                                     "creator",
+                                     true,
+                                     List.of(new PollOptionView(2L, POLL_OPTION_DESCRIPTION, true, 3)));
+
+    // When
+    PollRestEntity pollRestEntity = RestEntityBuilder.fromPollView(pollView);
+
+    // Then
+    assertEquals(1L, pollRestEntity.getId());
+    assertEquals("q1", pollRestEntity.getQuestion());
+    assertEquals(endDate.getTime(), pollRestEntity.getEndDateTime());
+    assertEquals("creator", pollRestEntity.getCreator());
+    assertEquals(Boolean.TRUE, pollRestEntity.getClosed());
+    assertEquals(1, pollRestEntity.getOptions().size());
+    PollOptionRestEntity option = pollRestEntity.getOptions().get(0);
+    assertEquals(2L, option.getId());
+    assertEquals(POLL_OPTION_DESCRIPTION, option.getDescription());
+    assertEquals(3, option.getVotes());
+    assertEquals(Boolean.TRUE, option.getVoted());
+  }
+
+  @Test
+  public void testFromPollViewHidesWhatTheViewerCannotSee() {
+    // Given: a view where the votes are not visible to the viewer
+    PollView pollView = new PollView(1L,
+                                     "q1",
+                                     endDate,
+                                     null,
+                                     false,
+                                     List.of(new PollOptionView(2L, POLL_OPTION_DESCRIPTION, null, null)));
+
+    // When
+    JsonNode json = new ObjectMapper().valueToTree(RestEntityBuilder.fromPollView(pollView));
+
+    // Then: what is not visible is absent from the answer, not null
+    JsonNode option = json.get("options").get(0);
+    assertFalse(option.has("votes"));
+    assertFalse(option.has("voted"));
+    assertFalse(json.has("creator"));
+    assertEquals(false, json.get("closed").asBoolean());
+  }
+
   @Test
   public void testFromPollOption() {
     // Given

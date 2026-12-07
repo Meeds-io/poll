@@ -20,7 +20,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import java.util.Date;
@@ -32,16 +31,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
 
-import org.exoplatform.commons.utils.CommonsUtils;
+import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.services.security.ConversationState;
 import org.exoplatform.services.security.Identity;
-import org.exoplatform.social.core.manager.IdentityManager;
 
 import io.meeds.poll.model.Poll;
+import io.meeds.poll.model.PollView;
 import io.meeds.poll.rest.model.PollOptionRestEntity;
 import io.meeds.poll.rest.model.PollRestEntity;
 import io.meeds.poll.service.PollService;
@@ -103,17 +101,7 @@ class PollRestTest {
 
   @Test
   void getPollNotViewableAnswers404WithNoStore() throws Exception {
-    when(pollService.getPollById(POLL_ID, viewer)).thenThrow(new IllegalAccessException("not viewable"));
-
-    ResponseEntity<?> response = pollRest.getPollById(String.valueOf(POLL_ID));
-
-    assertEquals(404, response.getStatusCode().value());
-    assertNoStore(response);
-  }
-
-  @Test
-  void getPollAbsentAnswers404WithNoStore() throws Exception {
-    when(pollService.getPollById(POLL_ID, viewer)).thenReturn(null);
+    when(pollService.getPollView(POLL_ID, viewer)).thenThrow(new ObjectNotFoundException("not viewable"));
 
     ResponseEntity<?> response = pollRest.getPollById(String.valueOf(POLL_ID));
 
@@ -123,22 +111,26 @@ class PollRestTest {
 
   @Test
   void getPollViewableAnswers200WithNoStore() throws Exception {
-    Poll poll = new Poll();
-    poll.setId(POLL_ID);
-    poll.setQuestion("Lunch?");
-    poll.setEndDate(new Date(11508484583260L));
-    when(pollService.getPollById(POLL_ID, viewer)).thenReturn(poll);
-    when(pollService.getPollOptionsByPollId(POLL_ID, viewer)).thenReturn(List.of());
+    when(pollService.getPollView(POLL_ID, viewer)).thenReturn(pollView());
 
-    ResponseEntity<?> response;
-    try (MockedStatic<CommonsUtils> commonsUtils = mockStatic(CommonsUtils.class)) {
-      commonsUtils.when(() -> CommonsUtils.getService(IdentityManager.class))
-                  .thenReturn(org.mockito.Mockito.mock(IdentityManager.class));
-      response = pollRest.getPollById(String.valueOf(POLL_ID));
-    }
+    ResponseEntity<?> response = pollRest.getPollById(String.valueOf(POLL_ID));
 
     assertEquals(200, response.getStatusCode().value());
     assertNoStore(response);
+    assertEquals(POLL_ID, ((PollRestEntity) response.getBody()).getId());
+  }
+
+  @Test
+  void createPollAnswersThePollAsTheCreatorSeesIt() throws Exception {
+    Poll created = new Poll();
+    created.setId(POLL_ID);
+    when(pollService.createPoll(any(), anyList(), eq(SPACE_ID), any(), eq(viewer), any(), any())).thenReturn(created);
+    when(pollService.getPollView(POLL_ID, viewer)).thenReturn(pollView());
+
+    ResponseEntity<?> response = pollRest.createPoll(SPACE_ID, pollRequest());
+
+    assertEquals(200, response.getStatusCode().value());
+    assertEquals(POLL_ID, ((PollRestEntity) response.getBody()).getId());
   }
 
   /** The answer depends on who asks, so no shared cache may store it. */
@@ -146,6 +138,10 @@ class PollRestTest {
     String cacheControl = response.getHeaders().getCacheControl();
     assertTrue(cacheControl != null && cacheControl.contains("no-store") && cacheControl.contains("private"),
                "Cache-Control must be private and no-store but was: " + cacheControl);
+  }
+
+  private static PollView pollView() {
+    return new PollView(POLL_ID, "Lunch?", new Date(11508484583260L), "creator", false, List.of());
   }
 
   private static PollRestEntity pollRequest() {

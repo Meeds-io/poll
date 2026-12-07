@@ -18,8 +18,6 @@
  */
 package io.meeds.poll.rest;
 
-import static io.meeds.poll.utils.RestEntityBuilder.fromPoll;
-
 import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
@@ -38,6 +36,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.common.http.HTTPStatus;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
@@ -46,6 +45,7 @@ import org.exoplatform.services.security.Identity;
 
 import io.meeds.poll.model.Poll;
 import io.meeds.poll.model.PollOption;
+import io.meeds.poll.model.PollView;
 import io.meeds.poll.model.PollVote;
 import io.meeds.poll.rest.model.PollRestEntity;
 import io.meeds.poll.service.PollService;
@@ -102,7 +102,10 @@ public class PollRest  {
                                     currentIdentity,
                                     pollRestEntity.getFiles(),
                                     publicationStartTime);
-      return ResponseEntity.ok(fromPoll(pollService, poll, currentIdentity));
+      return ResponseEntity.ok(RestEntityBuilder.fromPollView(pollService.getPollView(poll.getId(), currentIdentity)));
+    } catch (ObjectNotFoundException e) {
+      LOG.warn("The poll just created by user '{}' cannot be read back", currentIdentity.getUserId(), e);
+      return ResponseEntity.notFound().build();
     } catch (IllegalAccessException e) {
       LOG.debug("User '{}' attempts to create a non authorized poll", currentIdentity.getUserId(), e);
       return ResponseEntity.status(HTTPStatus.FORBIDDEN).build();
@@ -128,15 +131,13 @@ public class PollRest  {
       if (StringUtils.isBlank(pollId)) {
         return ResponseEntity.badRequest().cacheControl(NO_STORE).build();
       }
-      Poll poll = pollService.getPollById(Long.parseLong(pollId), currentIdentity);
-      if (poll == null) {
-        return ResponseEntity.notFound().cacheControl(NO_STORE).build();
-      } else {
-        PollRestEntity pollRestEntity = fromPoll(pollService, poll, currentIdentity);
-        return ResponseEntity.ok().cacheControl(NO_STORE).body(pollRestEntity);
-      }
-    } catch (IllegalAccessException e) {
-      LOG.debug("User '{}' attempts to get a poll with id {} they cannot view", currentIdentity.getUserId(), pollId, e);
+      PollView pollView = pollService.getPollView(Long.parseLong(pollId), currentIdentity);
+      return ResponseEntity.ok().cacheControl(NO_STORE).body(RestEntityBuilder.fromPollView(pollView));
+    } catch (ObjectNotFoundException e) {
+      LOG.debug("User '{}' attempts to get a poll with id {} that is absent or that they cannot view",
+                currentIdentity.getUserId(),
+                pollId,
+                e);
       return ResponseEntity.notFound().cacheControl(NO_STORE).build();
     }
   }
