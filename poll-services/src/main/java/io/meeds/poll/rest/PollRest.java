@@ -69,9 +69,10 @@ public class PollRest  {
   @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
   @Secured("users")
   @Operation(summary = "Create a new poll", method = "POST", description = "Create a new poll")
-  @ApiResponses(value = { @ApiResponse(responseCode = "401", description = "Unauthorized operation"),
+  @ApiResponses(value = { @ApiResponse(responseCode = "400", description = "Invalid query input"),
+                          @ApiResponse(responseCode = "403", description = "Forbidden operation"),
                           @ApiResponse(responseCode = "50", description = "Internal server error"), })
-  public ResponseEntity<PollRestEntity> createPoll(
+  public ResponseEntity<?> createPoll(
                                                    @Parameter(description = "space identifier")
                                                    @RequestParam("spaceId")
                                                    String spaceId,
@@ -99,8 +100,11 @@ public class PollRest  {
                                     publicationStartTime);
       return ResponseEntity.ok(fromPoll(pollService, poll, currentIdentity));
     } catch (IllegalAccessException e) {
-      LOG.warn("User '{}' attempts to create a non authorized poll", currentIdentity.getUserId(), e);
-      return ResponseEntity.status(HTTPStatus.UNAUTHORIZED).build();
+      LOG.debug("User '{}' attempts to create a non authorized poll", currentIdentity.getUserId(), e);
+      return ResponseEntity.status(HTTPStatus.FORBIDDEN).build();
+    } catch (IllegalArgumentException e) {
+      LOG.debug("User '{}' attempts to create an invalid poll: {}", currentIdentity.getUserId(), e.getMessage());
+      return ResponseEntity.badRequest().body(e.getMessage());
     }
   }
 
