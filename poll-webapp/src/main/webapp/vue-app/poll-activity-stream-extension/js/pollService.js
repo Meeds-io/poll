@@ -16,6 +16,19 @@
  * along with this program; if not, write to the Free Software Foundation,
  * Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  */
+// A refused request answers the code of the error as text (e.g. poll.closed):
+// the thrown error carries it in `code`, empty when the response has no body.
+const handleResponse = resp => {
+  if (resp && resp.ok) {
+    return resp.json();
+  }
+  return (resp ? resp.text() : Promise.resolve('')).then(code => {
+    const error = new Error('Response code indicates a server error');
+    error.code = code;
+    throw error;
+  });
+};
+
 export const postPoll = (poll, spaceId) => {
   return fetch(`/poll/rest/polls?spaceId=${spaceId || ''}`, {
     headers: {
@@ -24,26 +37,14 @@ export const postPoll = (poll, spaceId) => {
     credentials: 'include',
     method: 'POST',
     body: JSON.stringify(poll)
-  }).then(resp => {
-    if (!resp || !resp.ok) {
-      throw new Error('Response code indicates a server error', resp);
-    } else {
-      return resp.json();
-    }
-  });
+  }).then(handleResponse);
 };
 
 export const getPollById = (pollId) => {
   return fetch(`/poll/rest/polls/${pollId}`, {
     credentials: 'include',
     method: 'GET',
-  }).then(resp => {
-    if (!resp || !resp.ok) {
-      throw new Error('Response code indicates a server error', resp);
-    } else {
-      return resp.json();
-    }
-  });
+  }).then(handleResponse);
 };
 
 export const vote = (optionId) => {
