@@ -100,16 +100,7 @@ public class PollActivityProcessor extends BaseActivityProcessorPlugin {
         List<PollOption> pollOptions = pollService.getPollOptionsByPollId(Long.parseLong(pollId), currentIdentity);
         List<PollOptionRestEntity> pollOptionRestEntities = new ArrayList<>();
         for (PollOption pollOption : pollOptions) {
-          int pollOptionVotes = pollService.getPollOptionTotalVotes(pollOption.getId(),
-                                                                    String.valueOf(poll.getSpaceId()),
-                                                                    currentIdentity);
-          boolean isPollOptionVoted = pollService.isPollOptionVoted(pollOption.getId(),
-                                                                    String.valueOf(poll.getSpaceId()),
-                                                                    currentIdentity);
-          PollOptionRestEntity pollOptionRestEntity = RestEntityBuilder.fromPollOption(pollOption,
-                                                                                       pollOptionVotes,
-                                                                                       isPollOptionVoted);
-          pollOptionRestEntities.add(pollOptionRestEntity);
+          pollOptionRestEntities.add(RestEntityBuilder.fromPollOption(pollOption));
         }
         pollRestEntity = RestEntityBuilder.fromPoll(poll, pollOptionRestEntities);
       } catch (IllegalAccessException e) {

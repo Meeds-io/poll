@@ -72,6 +72,16 @@ public class RestEntityBuilder {
     return pollRestEntity;
   }
 
+  /**
+   * Builds an option without any data depending on the viewer (votes, voted).
+   */
+  public static final PollOptionRestEntity fromPollOption(PollOption pollOption) {
+    PollOptionRestEntity pollOptionRestEntity = new PollOptionRestEntity();
+    pollOptionRestEntity.setId(pollOption.getId());
+    pollOptionRestEntity.setDescription(pollOption.getDescription());
+    return pollOptionRestEntity;
+  }
+
   public static final PollOptionRestEntity fromPollOption(PollOption pollOption, int votes, boolean voted) {
     PollOptionRestEntity pollOptionRestEntity = new PollOptionRestEntity();
     pollOptionRestEntity.setId(pollOption.getId());
