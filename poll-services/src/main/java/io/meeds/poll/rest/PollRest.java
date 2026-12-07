@@ -24,6 +24,7 @@ import java.util.List;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -61,7 +62,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 @Tag(name = "/polls", description = "Managing poll")
 public class PollRest  {
 
-  private static final Log LOG = ExoLogger.getLogger(PollRest.class);
+  private static final Log          LOG      = ExoLogger.getLogger(PollRest.class);
+
+  /** A response that depends on who asks must not be stored by a shared cache. */
+  private static final CacheControl NO_STORE = CacheControl.noStore().cachePrivate();
 
   @Autowired
   private PollService      pollService;
@@ -113,8 +117,7 @@ public class PollRest  {
   @Operation(summary = "Get a poll", method = "GET",
              description = "This gets the poll with the given id if the authenticated user is a member of the space.")
   @ApiResponses(value = { @ApiResponse(responseCode = "400", description = "Invalid query input"),
-                          @ApiResponse(responseCode = "404", description = "Poll not found"),
-                          @ApiResponse(responseCode = "401", description = "Unauthorized operation"),
+                          @ApiResponse(responseCode = "404", description = "Poll not found or not viewable by the user"),
                           @ApiResponse(responseCode = "500", description = "Internal server error"), })
   public ResponseEntity<PollRestEntity> getPollById(
                                                     @Parameter(description = "Poll id", required = true)
@@ -123,18 +126,18 @@ public class PollRest  {
     Identity currentIdentity = ConversationState.getCurrent().getIdentity();
     try {
       if (StringUtils.isBlank(pollId)) {
-        return ResponseEntity.badRequest().build();
+        return ResponseEntity.badRequest().cacheControl(NO_STORE).build();
       }
       Poll poll = pollService.getPollById(Long.parseLong(pollId), currentIdentity);
       if (poll == null) {
-        return ResponseEntity.notFound().build();
+        return ResponseEntity.notFound().cacheControl(NO_STORE).build();
       } else {
         PollRestEntity pollRestEntity = fromPoll(pollService, poll, currentIdentity);
-        return ResponseEntity.ok(pollRestEntity);
+        return ResponseEntity.ok().cacheControl(NO_STORE).body(pollRestEntity);
       }
     } catch (IllegalAccessException e) {
-      LOG.warn("User '{}' attempts to get a non authorized poll with id {}", currentIdentity.getUserId(), pollId, e);
-      return ResponseEntity.status(HTTPStatus.UNAUTHORIZED).build();
+      LOG.debug("User '{}' attempts to get a poll with id {} they cannot view", currentIdentity.getUserId(), pollId, e);
+      return ResponseEntity.notFound().cacheControl(NO_STORE).build();
     }
   }
 

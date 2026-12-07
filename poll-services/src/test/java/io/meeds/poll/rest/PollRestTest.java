@@ -16,11 +16,14 @@
 package io.meeds.poll.rest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
+import java.util.Date;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
@@ -29,12 +32,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.ResponseEntity;
 
+import org.exoplatform.commons.utils.CommonsUtils;
 import org.exoplatform.services.security.ConversationState;
 import org.exoplatform.services.security.Identity;
+import org.exoplatform.social.core.manager.IdentityManager;
 
+import io.meeds.poll.model.Poll;
 import io.meeds.poll.rest.model.PollOptionRestEntity;
 import io.meeds.poll.rest.model.PollRestEntity;
 import io.meeds.poll.service.PollService;
@@ -48,6 +55,9 @@ class PollRestTest {
 
   /** The space the poll is created in. */
   private static final String SPACE_ID = "3";
+
+  /** The id of the poll that is read. */
+  private static final long   POLL_ID  = 5L;
 
   /** The service the REST endpoints delegate to. */
   @Mock
@@ -89,6 +99,53 @@ class PollRestTest {
 
     assertEquals(400, response.getStatusCode().value());
     assertEquals("poll.test.code", response.getBody());
+  }
+
+  @Test
+  void getPollNotViewableAnswers404WithNoStore() throws Exception {
+    when(pollService.getPollById(POLL_ID, viewer)).thenThrow(new IllegalAccessException("not viewable"));
+
+    ResponseEntity<?> response = pollRest.getPollById(String.valueOf(POLL_ID));
+
+    assertEquals(404, response.getStatusCode().value());
+    assertNoStore(response);
+  }
+
+  @Test
+  void getPollAbsentAnswers404WithNoStore() throws Exception {
+    when(pollService.getPollById(POLL_ID, viewer)).thenReturn(null);
+
+    ResponseEntity<?> response = pollRest.getPollById(String.valueOf(POLL_ID));
+
+    assertEquals(404, response.getStatusCode().value());
+    assertNoStore(response);
+  }
+
+  @Test
+  void getPollViewableAnswers200WithNoStore() throws Exception {
+    Poll poll = new Poll();
+    poll.setId(POLL_ID);
+    poll.setQuestion("Lunch?");
+    poll.setEndDate(new Date(11508484583260L));
+    when(pollService.getPollById(POLL_ID, viewer)).thenReturn(poll);
+    when(pollService.getPollOptionsByPollId(POLL_ID, viewer)).thenReturn(List.of());
+
+    ResponseEntity<?> response;
+    try (MockedStatic<CommonsUtils> commonsUtils = mockStatic(CommonsUtils.class)) {
+      commonsUtils.when(() -> CommonsUtils.getService(IdentityManager.class))
+                  .thenReturn(org.mockito.Mockito.mock(IdentityManager.class));
+      response = pollRest.getPollById(String.valueOf(POLL_ID));
+    }
+
+    assertEquals(200, response.getStatusCode().value());
+    assertNoStore(response);
+  }
+
+  /** The answer depends on who asks, so no shared cache may store it. */
+  private static void assertNoStore(ResponseEntity<?> response) {
+    String cacheControl = response.getHeaders().getCacheControl();
+    assertTrue(cacheControl != null && cacheControl.contains("no-store") && cacheControl.contains("private"),
+               "Cache-Control must be private and no-store but was: " + cacheControl);
   }
 
   private static PollRestEntity pollRequest() {
