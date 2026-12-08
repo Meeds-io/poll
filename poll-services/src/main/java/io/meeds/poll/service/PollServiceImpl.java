@@ -87,7 +87,9 @@ public class PollServiceImpl implements PollService {
                                                      poll.getQuestion(),
                                                      spaceId));
     }
-    if (pollOptions == null || pollOptions.size() < MIN_OPTIONS || pollOptions.size() > MAX_OPTIONS) {
+    // An option without text is not an option: it is refused like a wrong count
+    if (pollOptions == null || pollOptions.size() < MIN_OPTIONS || pollOptions.size() > MAX_OPTIONS
+        || pollOptions.stream().anyMatch(option -> StringUtils.isBlank(option.getDescription()))) {
       throw new IllegalArgumentException("poll.options.count");
     }
     // Without a message the poll activity cannot be saved: refused before the poll is stored

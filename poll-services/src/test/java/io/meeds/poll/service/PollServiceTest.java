@@ -716,6 +716,21 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
   }
 
   @Test
+  public void createPollRefusesABlankOption() {
+    org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
+
+    // A client other than the drawer may send an option without text: it is not an option
+    for (String description : new String[] { null, "", "  " }) {
+      PollOption blank = new PollOption();
+      blank.setDescription(description);
+      IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
+                                                      () -> createPoll(testUser1Identity, List.of(secondOption(), blank)));
+      assertEquals("poll.options.count", refusal.getMessage(), "description [" + description + "]");
+    }
+    assertEquals(0, pollDAO.count());
+  }
+
+  @Test
   public void createPollNotAllowedAnswersForbiddenBeforeTheOptionCount() {
     org.exoplatform.services.security.Identity testUser3Identity = new org.exoplatform.services.security.Identity(TESTUSER_3);
 
