@@ -131,7 +131,9 @@ public interface PollService {
    * @param currentIdentity User identity voting in the {@link Poll}
    * @return created {@link Poll} vote with generated technical identifier
    * @throws IllegalAccessException when the current user is not authorized to vote
+   * @deprecated use updateVote / getPollView, since 7.3.0, for removal
    */
+  @Deprecated
   PollVote vote(String pollOptionId, String spaceId, Identity currentIdentity) throws IllegalAccessException;
 
   /**
@@ -142,7 +144,9 @@ public interface PollService {
    * @param currentIdentity User identity
    * @return The {@link Poll} option total votes
    * @throws IllegalAccessException when the current user is not authorized to get the {@link Poll} option total votes
+   * @deprecated use updateVote / getPollView, since 7.3.0, for removal
    */
+  @Deprecated
   int getPollOptionTotalVotes(long pollOptionId, String spaceId, Identity currentIdentity) throws IllegalAccessException;
 
   /**
@@ -153,7 +157,9 @@ public interface PollService {
    * @param currentIdentity User identity to be checked if he has voted the {@link Poll} option
    * @return A {@code boolean} which indicates if the current identity has voted the {@link Poll} option
    * @throws IllegalAccessException when the current user is not authorized to check if the {@link Poll} option is voted
+   * @deprecated use updateVote / getPollView, since 7.3.0, for removal
    */
+  @Deprecated
   boolean isPollOptionVoted(long pollOptionId, String spaceId, Identity currentIdentity) throws IllegalAccessException;
 
   /**
@@ -181,6 +187,8 @@ public interface PollService {
    * @param currentIdentity User identifier representing The Voter
    * @param pollId technical identifier of the poll
    * @return boolean true if the user did already vote this Poll
+   * @deprecated use updateVote / getPollView, since 7.3.0, for removal
    */
+  @Deprecated
   boolean didVote(Identity currentIdentity, Long pollId);
 }
