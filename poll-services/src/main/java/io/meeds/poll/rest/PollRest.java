@@ -139,6 +139,9 @@ public class PollRest  {
                 pollId,
                 e);
       return ResponseEntity.notFound().cacheControl(NO_STORE).build();
+    } catch (NumberFormatException e) {
+      LOG.debug("User '{}' attempts to get a poll with the non numeric id '{}'", currentIdentity.getUserId(), pollId);
+      return ResponseEntity.badRequest().cacheControl(NO_STORE).build();
     }
   }
 

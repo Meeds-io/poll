@@ -121,6 +121,22 @@ class PollRestTest {
   }
 
   @Test
+  void getPollWithANonNumericIdAnswers400WithNoStore() {
+    ResponseEntity<?> response = pollRest.getPollById("abc");
+
+    assertEquals(400, response.getStatusCode().value());
+    assertNoStore(response);
+  }
+
+  @Test
+  void getPollWithABlankIdAnswers400WithNoStore() {
+    ResponseEntity<?> response = pollRest.getPollById(" ");
+
+    assertEquals(400, response.getStatusCode().value());
+    assertNoStore(response);
+  }
+
+  @Test
   void createPollAnswersThePollAsTheCreatorSeesIt() throws Exception {
     Poll created = new Poll();
     created.setId(POLL_ID);
