@@ -77,6 +77,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
             <v-list-item
               class="px-0 d-flex justify-space-between"
+              aria-live="polite"
               dense>
               <template v-if="canAddOption">
                 <v-btn
@@ -239,9 +240,16 @@ export default {
         required: false,
         data: null
       });
+      // The add button may disappear (10th option): the keyboard focus goes to the new field
+      this.$nextTick(() => {
+        const fields = this.$el.querySelectorAll('.poll-option-field textarea');
+        fields[fields.length - 1]?.focus();
+      });
     },
     removeOption(index) {
       this.options.splice(index, 1);
+      // The focused remove button is gone: the focus goes to the add button, always shown after a removal
+      this.$nextTick(() => this.$el.querySelector('.poll-option-add')?.focus());
     },
     createPoll() {
       if (!this.disableCreatePoll) {
