@@ -141,7 +141,12 @@ class PollMcpToolTest {
     assertEquals(POLL_ID, result.getId());
     assertEquals(2, result.getOptions().size());
     assertFalse(result.isClosed());
-    verify(pollService).createPoll(any(), any(), eq(space.getId()), any(), any(), any());
+    verify(pollService).createPoll(Mockito.argThat(poll -> "1week".equals(poll.getDurationType())),
+                                   any(),
+                                   eq(space.getId()),
+                                   any(),
+                                   any(),
+                                   any());
   }
 
   @Test

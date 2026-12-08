@@ -716,6 +716,26 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
   }
 
   @Test
+  public void createPollStoresItsDurationType() throws IllegalAccessException {
+    org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    Poll poll = new Poll();
+    poll.setQuestion("q1");
+    poll.setCreatedDate(createdDate);
+    poll.setEndDate(endDate);
+    poll.setDurationType("1week");
+
+    Poll createdPoll = pollService.createPoll(poll,
+                                              List.of(secondOption(), secondOption()),
+                                              space.getId(),
+                                              MESSAGE,
+                                              testUser1Identity,
+                                              new ArrayList<>());
+
+    // Read back from the database
+    assertEquals("1week", pollService.getPollById(createdPoll.getId(), testUser1Identity).getDurationType());
+  }
+
+  @Test
   public void createPollRefusesABlankOption() {
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
 

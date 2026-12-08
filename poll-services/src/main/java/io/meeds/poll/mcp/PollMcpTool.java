@@ -114,6 +114,7 @@ public class PollMcpTool implements McpToolPlugin {
     poll.setQuestion(question.trim());
     poll.setCreatedDate(new Date());
     poll.setEndDate(endDate);
+    poll.setDurationType(duration);
     List<PollOption> pollOptions = cleanOptions.stream().map(desc -> {
       PollOption pollOption = new PollOption();
       pollOption.setDescription(desc);

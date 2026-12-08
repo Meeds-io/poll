@@ -42,4 +42,7 @@ public class Poll {
   private long   activityId;
 
   private long   spaceId;
+
+  /** The duration chosen at creation (1day, 1week...), null for a poll created before it was stored. */
+  private String durationType;
 }

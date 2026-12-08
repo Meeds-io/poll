@@ -91,6 +91,7 @@ public class RestEntityBuilder {
     Poll poll = new Poll();
     poll.setQuestion(pollRestEntity.getQuestion());
     poll.setCreatedDate(createdDate);
+    poll.setDurationType(pollRestEntity.getDuration());
     try {
       poll.setEndDate(PollUtils.computeEndDate(createdDate, pollRestEntity.getDuration()));
     } catch (IllegalArgumentException e) {

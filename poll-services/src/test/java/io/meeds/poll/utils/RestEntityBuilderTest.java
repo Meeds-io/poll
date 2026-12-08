@@ -173,6 +173,7 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
 
     // Then
     assertEquals("q1", poll.getQuestion());
+    assertEquals("1day", poll.getDurationType());
   }
   
   @Test
