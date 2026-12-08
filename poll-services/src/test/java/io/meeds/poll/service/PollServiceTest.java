@@ -117,6 +117,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     options.add(pollOption);
     List<PollOption> pollOptionList = new ArrayList<>();
     pollOptionList.add(pollOption);
+    pollOptionList.add(secondOption());
     spaceService.addRedactor(space, user1Identity.getRemoteId());
     // When
     Poll createdPoll = pollService.createPoll(poll, pollOptionList, space.getId(), MESSAGE, testUser1Identity, new ArrayList<>());
@@ -153,6 +154,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     pollOption.setDescription(POLL_OPTION_DESCRIPTION);
     List<PollOption> pollOptionList = new ArrayList<>();
     pollOptionList.add(pollOption);
+    pollOptionList.add(secondOption());
     spaceService.addRedactor(space, user1Identity.getRemoteId());
     long creationTime = System.currentTimeMillis();
     long publicationStartTime = creationTime + 3600000l;
@@ -209,6 +211,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     options.add(pollOption);
     List<PollOption> pollOptionList = new ArrayList<>();
     pollOptionList.add(pollOption);
+    pollOptionList.add(secondOption());
     Poll createdPoll = pollService.createPoll(poll, pollOptionList, space.getId(), MESSAGE, testUser1Identity, new ArrayList<>());
 
     // When
@@ -242,6 +245,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     pollOption.setDescription(POLL_OPTION_DESCRIPTION);
     List<PollOption> pollOptionList = new ArrayList<>();
     pollOptionList.add(pollOption);
+    pollOptionList.add(secondOption());
     Poll createdPoll = pollService.createPoll(poll, pollOptionList, space.getId(), MESSAGE, testUser1Identity, new ArrayList<>());
 
     assertEquals(Long.parseLong(space.getId()), pollService.getPollSpaceId(createdPoll.getId()));
@@ -262,6 +266,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     pollOption.setDescription(POLL_OPTION_DESCRIPTION);
     List<PollOption> pollOptionList = new ArrayList<>();
     pollOptionList.add(pollOption);
+    pollOptionList.add(secondOption());
     Poll createdPoll = pollService.createPoll(poll, pollOptionList, space.getId(), MESSAGE, testUser1Identity, new ArrayList<>());
     List<PollOption> createdPollOptions = pollService.getPollOptionsByPollId(createdPoll.getId(), testUser1Identity);
 
@@ -291,6 +296,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     pollOption.setDescription(POLL_OPTION_DESCRIPTION);
     List<PollOption> pollOptionList = new ArrayList<>();
     pollOptionList.add(pollOption);
+    pollOptionList.add(secondOption());
     Poll createdPoll = pollService.createPoll(poll, pollOptionList, space.getId(), MESSAGE, testUser1Identity, new ArrayList<>());
 
     // When
@@ -298,7 +304,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
 
     // Then
     assertNotNull(retrievedPollOptions);
-    assertEquals(1, retrievedPollOptions.size());
+    assertEquals(2, retrievedPollOptions.size());
 
     // When
     org.exoplatform.services.security.Identity testUser3Identity = new org.exoplatform.services.security.Identity(TESTUSER_3);
@@ -319,6 +325,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     pollOption.setDescription(POLL_OPTION_DESCRIPTION);
     List<PollOption> pollOptionList = new ArrayList<>();
     pollOptionList.add(pollOption);
+    pollOptionList.add(secondOption());
 
     Poll createdPoll = pollService.createPoll(poll, pollOptionList, space.getId(), MESSAGE, testUser1Identity, new ArrayList<>());
     List<PollOption> createdPollOptions = pollService.getPollOptionsByPollId(createdPoll.getId(), testUser1Identity);
@@ -350,6 +357,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     pollOption.setDescription(POLL_OPTION_DESCRIPTION);
     List<PollOption> pollOptionList = new ArrayList<>();
     pollOptionList.add(pollOption);
+    pollOptionList.add(secondOption());
 
     Poll createdPoll = pollService.createPoll(poll, pollOptionList, space.getId(), MESSAGE, testUser1Identity, new ArrayList<>());
     List<PollOption> createdPollOptions = pollService.getPollOptionsByPollId(createdPoll.getId(), testUser1Identity);
@@ -658,6 +666,33 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
   }
 
   @Test
+  public void createPollRefusesAnOptionCountOutsideTwoToTen() {
+    org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
+
+    for (int count : new int[] { 0, 1, 11 }) {
+      IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
+                                                      () -> createPollWithOptions(testUser1Identity, count));
+      assertEquals("poll.options.count", refusal.getMessage(), count + " options");
+    }
+    IllegalArgumentException noOptions = assertThrows(IllegalArgumentException.class,
+                                                      () -> createPoll(testUser1Identity, null));
+    assertEquals("poll.options.count", noOptions.getMessage());
+    // A refused poll is not saved
+    assertEquals(0, pollDAO.count());
+  }
+
+  @Test
+  public void createPollAcceptsTwoAndTenOptions() throws Exception {
+    org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
+
+    Poll withTwo = createPollWithOptions(testUser1Identity, 2);
+    Poll withTen = createPollWithOptions(testUser1Identity, 10);
+
+    assertEquals(2, pollService.getPollView(withTwo.getId(), testUser1Identity).getOptions().size());
+    assertEquals(10, pollService.getPollView(withTen.getId(), testUser1Identity).getOptions().size());
+  }
+
+  @Test
   public void createPollRefusesAMissingMessage() {
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
     Poll poll = new Poll();
@@ -671,13 +706,46 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     // Without a message the activity cannot be saved: refused before the poll is stored
     IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
                                                     () -> pollService.createPoll(poll,
-                                                                                 List.of(pollOption),
+                                                                                 List.of(pollOption, secondOption()),
                                                                                  space.getId(),
                                                                                  null,
                                                                                  testUser1Identity,
                                                                                  new ArrayList<>()));
     assertEquals("poll.message.required", refusal.getMessage());
     assertEquals(0, pollDAO.count());
+  }
+
+  @Test
+  public void createPollNotAllowedAnswersForbiddenBeforeTheOptionCount() {
+    org.exoplatform.services.security.Identity testUser3Identity = new org.exoplatform.services.security.Identity(TESTUSER_3);
+
+    // Whoever may not create in the space learns nothing about the rule: access is checked first
+    assertThrows(IllegalAccessException.class, () -> createPollWithOptions(testUser3Identity, 1));
+  }
+
+  /** A poll has at least two options: the tests that need only one add this one. */
+  private static PollOption secondOption() {
+    PollOption option = new PollOption();
+    option.setDescription("secondPollOption");
+    return option;
+  }
+
+  private Poll createPollWithOptions(org.exoplatform.services.security.Identity creator, int count) throws IllegalAccessException {
+    List<PollOption> options = new ArrayList<>();
+    for (int i = 1; i <= count; i++) {
+      PollOption option = new PollOption();
+      option.setDescription("pollOption" + i);
+      options.add(option);
+    }
+    return createPoll(creator, options);
+  }
+
+  private Poll createPoll(org.exoplatform.services.security.Identity creator, List<PollOption> options) throws IllegalAccessException {
+    Poll poll = new Poll();
+    poll.setQuestion("q1");
+    poll.setCreatedDate(createdDate);
+    poll.setEndDate(endDate);
+    return pollService.createPoll(poll, options, space.getId(), MESSAGE, creator, new ArrayList<>());
   }
 
   private Poll createPollWithTwoOptions(org.exoplatform.services.security.Identity creator, Date pollEndDate) throws IllegalAccessException {

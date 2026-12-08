@@ -84,6 +84,7 @@ public class PollUtilsTest extends BasePollTest { // NOSONAR
     options.add(pollOption);
     List<PollOption> pollOptionList = new ArrayList<>();
     pollOptionList.add(pollOption);
+    pollOptionList.add(secondOption());
     Poll createdPoll = pollService.createPoll(poll, pollOptionList, space.getId(), MESSAGE, testUser1Identity, new ArrayList<>());
 
     // When
@@ -120,4 +121,10 @@ public class PollUtilsTest extends BasePollTest { // NOSONAR
     assertEquals(Long.parseLong(user1Identity.getId()), user1IdentityId);
   }
 
+  /** A poll has at least two options: the tests that need only one add this one. */
+  private static PollOption secondOption() {
+    PollOption option = new PollOption();
+    option.setDescription("secondPollOption");
+    return option;
+  }
 }

@@ -175,6 +175,12 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
   }
   
   @Test
+  public void testToPollOptionsWithoutOptions() {
+    // A request with no "options" is a poll with no option, which the service refuses with a 400
+    assertEquals(0, RestEntityBuilder.toPollOptions(null).size());
+  }
+
+  @Test
   public void testToPollOptions() {
     // Given
     PollOptionRestEntity pollOptionRestEntity = new PollOptionRestEntity();

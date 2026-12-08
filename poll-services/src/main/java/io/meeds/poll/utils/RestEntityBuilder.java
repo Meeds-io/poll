@@ -100,6 +100,9 @@ public class RestEntityBuilder {
   }
 
   public static final List<PollOption> toPollOptions(List<PollOptionRestEntity> pollOptionEntities) {
+    if (pollOptionEntities == null) {
+      return List.of();
+    }
     return pollOptionEntities.stream().map(pollOptionEntity -> {
       PollOption pollOption = new PollOption();
       pollOption.setDescription(pollOptionEntity.getDescription());
