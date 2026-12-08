@@ -30,6 +30,15 @@
         box-shadow: none;
       }
     }
+    .poll-option-field .v-counter {
+      // The length counter is for the question only; the length rule of the field still applies
+      display: none;
+    }
+    .poll-option-remove-slot {
+      // Keeps the first two fields as wide as the removable ones
+      width: 28px;
+      flex-shrink: 0;
+    }
     select.poll-select-duration {
       padding: 5px 5px;
     }
