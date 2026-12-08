@@ -133,6 +133,7 @@ class PollActivityProcessorTest {
     verify(pollService, never()).getPollOptionTotalVotes(anyLong(), anyString(), any());
     verify(pollService, never()).isPollOptionVoted(anyLong(), anyString(), any());
     JsonNode json = new ObjectMapper().valueToTree(processed);
+    assertFalse(json.has("closed"), "The cached poll must not carry a state computed at read time");
     for (JsonNode option : json.get("options")) {
       assertFalse(option.has("votes"), "The cached poll must not carry vote counts");
       assertFalse(option.has("voted"), "The cached poll must not carry the viewer's vote");

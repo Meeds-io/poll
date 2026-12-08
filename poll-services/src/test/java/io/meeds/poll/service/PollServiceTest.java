@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -45,10 +46,12 @@ import org.exoplatform.social.core.manager.ActivityManager;
 import io.meeds.kernel.test.KernelExtension;
 import io.meeds.poll.BasePollTest;
 import io.meeds.poll.dao.PollDAO;
+import io.meeds.poll.entity.PollEntity;
 import io.meeds.poll.dao.PollOptionDAO;
 import io.meeds.poll.dao.PollVoteDAO;
 import io.meeds.poll.model.Poll;
 import io.meeds.poll.model.PollOption;
+import io.meeds.poll.model.PollOptionView;
 import io.meeds.poll.model.PollView;
 import io.meeds.poll.model.PollVote;
 import io.meeds.poll.utils.PollUtils;
@@ -569,6 +572,45 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
 
     // TESTUSER_3 is not a member of the space: same answer as an absent poll
     assertThrows(ObjectNotFoundException.class, () -> pollService.getPollView(createdPoll.getId(), testUser3Identity));
+  }
+
+  @Test
+  public void getPollViewOfAPollWhoseSpaceWasDeleted() throws Exception {
+    org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    Poll createdPoll = createPollWithTwoOptions(testUser1Identity, endDate);
+    spaceService.deleteSpace(space);
+    assertNull(spaceService.getSpaceById(space.getId()));
+
+    // The poll row stays but its space is gone: same answer as an absent poll, not a server error
+    assertThrows(ObjectNotFoundException.class, () -> pollService.getPollView(createdPoll.getId(), testUser1Identity));
+  }
+
+  @Test
+  public void getPollViewOfAPollNobodyVotedFor() throws Exception {
+    org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    Poll createdPoll = createPollWithTwoOptions(testUser1Identity, endDate);
+
+    PollView view = pollService.getPollView(createdPoll.getId(), testUser1Identity);
+
+    // A count of 0 and "not voted" are values, never null: the card needs them to draw 0 %
+    for (PollOptionView option : view.getOptions()) {
+      assertEquals(0, option.getVotes());
+      assertEquals(false, option.getVoted());
+    }
+  }
+
+  @Test
+  public void getPollViewOfAPollWhoseCreatorHasNoIdentity() throws Exception {
+    org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    Poll createdPoll = createPollWithTwoOptions(testUser1Identity, endDate);
+    PollEntity entity = pollDAO.findById(createdPoll.getId()).orElseThrow();
+    entity.setCreatorId(Long.MAX_VALUE);
+    pollDAO.save(entity);
+
+    PollView view = pollService.getPollView(createdPoll.getId(), testUser1Identity);
+
+    assertNull(view.getCreator());
+    assertEquals(2, view.getOptions().size());
   }
 
   @Test
