@@ -87,6 +87,9 @@ public class PollRest  {
     if (pollRestEntity == null) {
       return ResponseEntity.badRequest().build();
     }
+    if (!StringUtils.isNumeric(spaceId)) {
+      return ResponseEntity.badRequest().body("poll.space.invalid");
+    }
     Long publicationStartTime = pollRestEntity.getPublicationStartTime();
     if (publicationStartTime != null && publicationStartTime > 0 && publicationStartTime <= System.currentTimeMillis()) {
       return ResponseEntity.badRequest().body(null);

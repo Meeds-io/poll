@@ -20,6 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Date;
@@ -97,6 +99,15 @@ class PollRestTest {
 
     assertEquals(400, response.getStatusCode().value());
     assertEquals("poll.test.code", response.getBody());
+  }
+
+  @Test
+  void createPollWithANonNumericSpaceIdAnswers400WithTheCode() throws Exception {
+    ResponseEntity<?> response = pollRest.createPoll("abc", pollRequest());
+
+    assertEquals(400, response.getStatusCode().value());
+    assertEquals("poll.space.invalid", response.getBody());
+    verify(pollService, never()).createPoll(any(), anyList(), any(), any(), any(), any(), any());
   }
 
   @Test
