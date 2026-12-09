@@ -20,6 +20,7 @@ package io.meeds.poll.utils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.ArrayList;
@@ -178,6 +179,18 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
   public void testToPollOptionsWithoutOptions() {
     // A request with no "options" is a poll with no option, which the service refuses with a 400
     assertEquals(0, RestEntityBuilder.toPollOptions(null).size());
+  }
+
+  @Test
+  public void testToPollOptionsWithANullOption() {
+    // A null option is an option without text, which the service refuses with a 400
+    List<PollOptionRestEntity> pollOptionRestEntities = new ArrayList<>();
+    pollOptionRestEntities.add(null);
+
+    List<PollOption> options = RestEntityBuilder.toPollOptions(pollOptionRestEntities);
+
+    assertEquals(1, options.size());
+    assertNull(options.get(0).getDescription());
   }
 
   @Test
