@@ -655,6 +655,29 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     assertTrue(pollService.getPollView(createdPoll.getId(), testUser1Identity).isClosed());
   }
 
+  @Test
+  public void createPollRefusesAMissingMessage() {
+    org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    Poll poll = new Poll();
+    poll.setQuestion("q1");
+    poll.setCreatedDate(createdDate);
+    poll.setEndDate(endDate);
+    PollOption pollOption = new PollOption();
+    pollOption.setDescription(POLL_OPTION_DESCRIPTION);
+    spaceService.addRedactor(space, user1Identity.getRemoteId());
+
+    // Without a message the activity cannot be saved: refused before the poll is stored
+    IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
+                                                    () -> pollService.createPoll(poll,
+                                                                                 List.of(pollOption),
+                                                                                 space.getId(),
+                                                                                 null,
+                                                                                 testUser1Identity,
+                                                                                 new ArrayList<>()));
+    assertEquals("poll.message.required", refusal.getMessage());
+    assertEquals(0, pollDAO.count());
+  }
+
   private Poll createPollWithTwoOptions(org.exoplatform.services.security.Identity creator, Date pollEndDate) throws IllegalAccessException {
     Poll poll = new Poll();
     poll.setQuestion("q1");

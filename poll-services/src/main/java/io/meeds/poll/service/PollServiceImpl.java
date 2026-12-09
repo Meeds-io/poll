@@ -81,6 +81,10 @@ public class PollServiceImpl implements PollService {
                                                      poll.getQuestion(),
                                                      spaceId));
     }
+    // Without a message the poll activity cannot be saved: refused before the poll is stored
+    if (message == null) {
+      throw new IllegalArgumentException("poll.message.required");
+    }
     long currentUserIdentityId = PollUtils.getUserIdentityId(identityManager, currentIdentity.getUserId());
     poll.setCreatorId(currentUserIdentityId);
     poll.setSpaceId(Long.parseLong(spaceId));
