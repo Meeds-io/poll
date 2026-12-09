@@ -96,6 +96,10 @@ public class PollServiceImpl implements PollService {
     if (message == null) {
       throw new IllegalArgumentException("poll.message.required");
     }
+    // A scheduled poll runs its duration from its scheduled publication, not from now
+    Date start = publicationStartTime != null && publicationStartTime > 0 ? new Date(publicationStartTime) : new Date();
+    poll.setCreatedDate(start);
+    poll.setEndDate(PollUtils.computeEndDate(start, poll.getDurationType()));
     long currentUserIdentityId = PollUtils.getUserIdentityId(identityManager, currentIdentity.getUserId());
     poll.setCreatorId(currentUserIdentityId);
     poll.setSpaceId(Long.parseLong(spaceId));

@@ -18,7 +18,6 @@
  */
 package io.meeds.poll.utils;
 
-import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -87,12 +86,10 @@ public class RestEntityBuilder {
   }
 
   public static final Poll toPoll(PollRestEntity pollRestEntity) {
-    Date createdDate = new Date();
     Poll poll = new Poll();
     poll.setQuestion(pollRestEntity.getQuestion());
-    poll.setCreatedDate(createdDate);
+    // The dates are computed by the service, which knows the scheduled publication
     poll.setDurationType(pollRestEntity.getDuration());
-    poll.setEndDate(PollUtils.computeEndDate(createdDate, pollRestEntity.getDuration()));
     return poll;
   }
 

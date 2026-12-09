@@ -89,9 +89,9 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
   @Autowired
   private ActivityManager     activityManager;
 
-  private Date                createdDate             = new Date(1508484583259L);
+  private static final String ONE_WEEK                = "1week";
 
-  private Date                endDate                 = new Date(11508484583260L);
+  private static final long   ONE_WEEK_MILLIS         = 7 * 24 * 3600 * 1000L;
 
   @AfterEach
   @Override
@@ -108,8 +108,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
     Poll poll = new Poll();
     poll.setQuestion("q1");
-    poll.setCreatedDate(createdDate);
-    poll.setEndDate(endDate);
+    poll.setDurationType(ONE_WEEK);
     poll.setCreatorId(Long.parseLong(user1Identity.getId()));
     PollOption pollOption = new PollOption();
     pollOption.setDescription(POLL_OPTION_DESCRIPTION);
@@ -132,8 +131,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     org.exoplatform.services.security.Identity testuser2Identity = new org.exoplatform.services.security.Identity(TESTUSER_2);
     Poll poll1 = new Poll();
     poll1.setQuestion("q1");
-    poll1.setCreatedDate(createdDate);
-    poll1.setEndDate(endDate);
+    poll1.setDurationType(ONE_WEEK);
     poll1.setCreatorId(Long.parseLong(user2Identity.getId()));
     poll1.setSpaceId(1L);
 
@@ -147,8 +145,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
     Poll poll = new Poll();
     poll.setQuestion("scheduled poll");
-    poll.setCreatedDate(createdDate);
-    poll.setEndDate(endDate);
+    poll.setDurationType(ONE_WEEK);
     poll.setCreatorId(Long.parseLong(user1Identity.getId()));
     PollOption pollOption = new PollOption();
     pollOption.setDescription(POLL_OPTION_DESCRIPTION);
@@ -176,7 +173,13 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
                  activity.getPublicationStartTime(),
                  "The poll activity must be scheduled");
     assertTrue(activity.isHidden(), "The poll activity must stay hidden until its publication");
-    assertEquals(String.valueOf(endDate.getTime() - createdDate.getTime()),
+    assertEquals(publicationStartTime,
+                 createdPoll.getCreatedDate().getTime(),
+                 "A scheduled poll starts at its scheduled publication");
+    assertEquals(publicationStartTime + ONE_WEEK_MILLIS,
+                 createdPoll.getEndDate().getTime(),
+                 "A scheduled poll ends its duration after its scheduled publication");
+    assertEquals(String.valueOf(ONE_WEEK_MILLIS),
                  activity.getTemplateParams().get(PollUtils.POLL_PUBLICATION_DURATION),
                  "The chosen duration must be kept to compute the poll dates at publication");
 
@@ -186,9 +189,15 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     // Then
     assertNotNull(publishedActivity);
     Poll publishedPoll = pollService.getPollById(createdPoll.getId(), testUser1Identity);
+    // Published now, an hour before the scheduled time: only the listener moves the start back
+    assertTrue(publishedPoll.getCreatedDate().getTime() < publicationStartTime,
+               "The published poll must start at its publication instead of its scheduled time");
     assertTrue(publishedPoll.getCreatedDate().getTime() >= creationTime,
                "The published poll must start at its publication instead of its creation");
-    assertEquals(endDate.getTime() - createdDate.getTime(),
+    assertEquals("",
+                 activityManager.getActivity(publishedActivity.getId()).getTemplateParams().get(PollUtils.POLL_PUBLICATION_DURATION),
+                 "The duration is used once: a later save must not move the dates again");
+    assertEquals(ONE_WEEK_MILLIS,
                  publishedPoll.getEndDate().getTime() - publishedPoll.getCreatedDate().getTime(),
                  "The poll must run its whole chosen duration from its publication");
     assertTrue(publishedPoll.getEndDate().getTime() > System.currentTimeMillis(),
@@ -201,8 +210,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
     Poll poll = new Poll();
     poll.setQuestion("q1");
-    poll.setCreatedDate(createdDate);
-    poll.setEndDate(endDate);
+    poll.setDurationType(ONE_WEEK);
     poll.setCreatorId(Long.parseLong(user1Identity.getId()));
     poll.setSpaceId(1L);
     PollOption pollOption = new PollOption();
@@ -212,6 +220,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     List<PollOption> pollOptionList = new ArrayList<>();
     pollOptionList.add(pollOption);
     pollOptionList.add(secondOption());
+    long creationTime = System.currentTimeMillis();
     Poll createdPoll = pollService.createPoll(poll, pollOptionList, space.getId(), MESSAGE, testUser1Identity, new ArrayList<>());
 
     // When
@@ -220,8 +229,9 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     // Then
     assertNotNull(poll);
     assertEquals("q1", retrievedPoll.getQuestion());
-    assertEquals(createdDate, retrievedPoll.getCreatedDate());
-    assertEquals(endDate, retrievedPoll.getEndDate());
+    // Not scheduled: the poll starts now and runs its duration
+    assertTrue(retrievedPoll.getCreatedDate().getTime() >= creationTime);
+    assertEquals(ONE_WEEK_MILLIS, retrievedPoll.getEndDate().getTime() - retrievedPoll.getCreatedDate().getTime());
 
     // When
     org.exoplatform.services.security.Identity testUser3Identity = new org.exoplatform.services.security.Identity(TESTUSER_3);
@@ -238,8 +248,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
     Poll poll = new Poll();
     poll.setQuestion("q1");
-    poll.setCreatedDate(createdDate);
-    poll.setEndDate(endDate);
+    poll.setDurationType(ONE_WEEK);
     poll.setCreatorId(Long.parseLong(user1Identity.getId()));
     PollOption pollOption = new PollOption();
     pollOption.setDescription(POLL_OPTION_DESCRIPTION);
@@ -258,8 +267,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
     Poll poll = new Poll();
     poll.setQuestion("q1");
-    poll.setCreatedDate(createdDate);
-    poll.setEndDate(endDate);
+    poll.setDurationType(ONE_WEEK);
     poll.setCreatorId(Long.parseLong(user1Identity.getId()));
     poll.setSpaceId(1L);
     PollOption pollOption = new PollOption();
@@ -288,8 +296,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
     Poll poll = new Poll();
     poll.setQuestion("q1");
-    poll.setCreatedDate(createdDate);
-    poll.setEndDate(endDate);
+    poll.setDurationType(ONE_WEEK);
     poll.setCreatorId(Long.parseLong(user1Identity.getId()));
     poll.setSpaceId(1L);
     PollOption pollOption = new PollOption();
@@ -317,8 +324,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
     Poll poll = new Poll();
     poll.setQuestion("q1");
-    poll.setCreatedDate(createdDate);
-    poll.setEndDate(endDate);
+    poll.setDurationType(ONE_WEEK);
     poll.setCreatorId(Long.parseLong(user1Identity.getId()));
     poll.setSpaceId(1L);
     PollOption pollOption = new PollOption();
@@ -349,8 +355,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
     Poll poll = new Poll();
     poll.setQuestion("q1");
-    poll.setCreatedDate(createdDate);
-    poll.setEndDate(createdDate);
+    poll.setDurationType(ONE_WEEK);
     poll.setCreatorId(Long.parseLong(user1Identity.getId()));
     poll.setSpaceId(1L);
     PollOption pollOption = new PollOption();
@@ -360,6 +365,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     pollOptionList.add(secondOption());
 
     Poll createdPoll = pollService.createPoll(poll, pollOptionList, space.getId(), MESSAGE, testUser1Identity, new ArrayList<>());
+    endPoll(createdPoll);
     List<PollOption> createdPollOptions = pollService.getPollOptionsByPollId(createdPoll.getId(), testUser1Identity);
 
     // When
@@ -373,8 +379,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     org.exoplatform.services.security.Identity testUser2Identity = new org.exoplatform.services.security.Identity(TESTUSER_2);
     Poll poll = new Poll();
     poll.setQuestion("q1");
-    poll.setCreatedDate(createdDate);
-    poll.setEndDate(endDate);
+    poll.setDurationType(ONE_WEEK);
     poll.setCreatorId(Long.parseLong(user1Identity.getId()));
     poll.setSpaceId(1L);
     PollOption pollOption1 = new PollOption();
@@ -413,8 +418,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     org.exoplatform.services.security.Identity testUser2Identity = new org.exoplatform.services.security.Identity(TESTUSER_2);
     Poll poll = new Poll();
     poll.setQuestion("q1");
-    poll.setCreatedDate(createdDate);
-    poll.setEndDate(endDate);
+    poll.setDurationType(ONE_WEEK);
     poll.setCreatorId(Long.parseLong(user1Identity.getId()));
     poll.setSpaceId(1L);
     PollOption pollOption1 = new PollOption();
@@ -462,8 +466,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
     Poll poll = new Poll();
     poll.setQuestion("q1");
-    poll.setCreatedDate(createdDate);
-    poll.setEndDate(endDate);
+    poll.setDurationType(ONE_WEEK);
     poll.setCreatorId(Long.parseLong(user1Identity.getId()));
     poll.setSpaceId(1L);
     PollOption pollOption1 = new PollOption();
@@ -496,8 +499,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     org.exoplatform.services.security.Identity testUser2Identity = new org.exoplatform.services.security.Identity(TESTUSER_2);
     Poll poll = new Poll();
     poll.setQuestion("q1");
-    poll.setCreatedDate(createdDate);
-    poll.setEndDate(endDate);
+    poll.setDurationType(ONE_WEEK);
     poll.setCreatorId(Long.parseLong(user1Identity.getId()));
     poll.setSpaceId(1L);
     PollOption pollOption1 = new PollOption();
@@ -532,8 +534,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
     Poll poll = new Poll();
     poll.setQuestion("q1");
-    poll.setCreatedDate(createdDate);
-    poll.setEndDate(endDate);
+    poll.setDurationType(ONE_WEEK);
     poll.setCreatorId(Long.parseLong(user1Identity.getId()));
     poll.setSpaceId(1L);
     PollOption pollOption1 = new PollOption();
@@ -576,7 +577,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
   public void getPollViewOfAPollTheUserCannotView() throws IllegalAccessException {
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
     org.exoplatform.services.security.Identity testUser3Identity = new org.exoplatform.services.security.Identity(TESTUSER_3);
-    Poll createdPoll = createPollWithTwoOptions(testUser1Identity, endDate);
+    Poll createdPoll = createPollWithTwoOptions(testUser1Identity);
 
     // TESTUSER_3 is not a member of the space: same answer as an absent poll
     assertThrows(ObjectNotFoundException.class, () -> pollService.getPollView(createdPoll.getId(), testUser3Identity));
@@ -585,7 +586,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
   @Test
   public void getPollViewOfAPollWhoseSpaceWasDeleted() throws Exception {
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
-    Poll createdPoll = createPollWithTwoOptions(testUser1Identity, endDate);
+    Poll createdPoll = createPollWithTwoOptions(testUser1Identity);
     spaceService.deleteSpace(space);
     assertNull(spaceService.getSpaceById(space.getId()));
 
@@ -598,7 +599,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
   @Test
   public void getPollViewOfAPollNobodyVotedFor() throws Exception {
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
-    Poll createdPoll = createPollWithTwoOptions(testUser1Identity, endDate);
+    Poll createdPoll = createPollWithTwoOptions(testUser1Identity);
 
     PollView view = pollService.getPollView(createdPoll.getId(), testUser1Identity);
 
@@ -612,7 +613,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
   @Test
   public void getPollViewOfAPollWhoseCreatorHasNoIdentity() throws Exception {
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
-    Poll createdPoll = createPollWithTwoOptions(testUser1Identity, endDate);
+    Poll createdPoll = createPollWithTwoOptions(testUser1Identity);
     PollEntity entity = pollDAO.findById(createdPoll.getId()).orElseThrow();
     entity.setCreatorId(Long.MAX_VALUE);
     pollDAO.save(entity);
@@ -628,7 +629,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     // Given
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
     org.exoplatform.services.security.Identity testUser2Identity = new org.exoplatform.services.security.Identity(TESTUSER_2);
-    Poll createdPoll = createPollWithTwoOptions(testUser1Identity, endDate);
+    Poll createdPoll = createPollWithTwoOptions(testUser1Identity);
     List<PollOption> options = pollService.getPollOptionsByPollId(createdPoll.getId(), testUser1Identity);
     pollService.vote(String.valueOf(options.get(0).getId()), space.getId(), testUser1Identity);
     pollService.vote(String.valueOf(options.get(0).getId()), space.getId(), testUser2Identity);
@@ -641,7 +642,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     // Then
     assertEquals(createdPoll.getId(), viewOfUser1.getId());
     assertEquals("q1", viewOfUser1.getQuestion());
-    assertEquals(endDate, viewOfUser1.getEndDate());
+    assertEquals(createdPoll.getEndDate(), viewOfUser1.getEndDate());
     assertEquals(user1Identity.getRemoteId(), viewOfUser1.getCreator());
     assertFalse(viewOfUser1.isClosed());
     assertEquals(2, viewOfUser1.getOptions().size());
@@ -660,7 +661,8 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
   @Test
   public void getPollViewOfAClosedPoll() throws Exception {
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
-    Poll createdPoll = createPollWithTwoOptions(testUser1Identity, new Date(1508484583260L));
+    Poll createdPoll = createPollWithTwoOptions(testUser1Identity);
+    endPoll(createdPoll);
 
     assertTrue(pollService.getPollView(createdPoll.getId(), testUser1Identity).isClosed());
   }
@@ -697,8 +699,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
     Poll poll = new Poll();
     poll.setQuestion("q1");
-    poll.setCreatedDate(createdDate);
-    poll.setEndDate(endDate);
+    poll.setDurationType(ONE_WEEK);
     PollOption pollOption = new PollOption();
     pollOption.setDescription(POLL_OPTION_DESCRIPTION);
     spaceService.addRedactor(space, user1Identity.getRemoteId());
@@ -720,9 +721,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
     Poll poll = new Poll();
     poll.setQuestion("q1");
-    poll.setCreatedDate(createdDate);
-    poll.setEndDate(endDate);
-    poll.setDurationType("1week");
+    poll.setDurationType(ONE_WEEK);
 
     Poll createdPoll = pollService.createPoll(poll,
                                               List.of(secondOption(), secondOption()),
@@ -733,6 +732,24 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
 
     // Read back from the database
     assertEquals("1week", pollService.getPollById(createdPoll.getId(), testUser1Identity).getDurationType());
+  }
+
+  @Test
+  public void createPollRefusesAMissingDuration() {
+    org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    Poll poll = new Poll();
+    poll.setQuestion("q1");
+
+    // The dates are computed from the duration: without it there is nothing to compute them from
+    IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
+                                                    () -> pollService.createPoll(poll,
+                                                                                 List.of(secondOption(), secondOption()),
+                                                                                 space.getId(),
+                                                                                 MESSAGE,
+                                                                                 testUser1Identity,
+                                                                                 new ArrayList<>()));
+    assertEquals("poll.duration.invalid", refusal.getMessage());
+    assertEquals(0, pollDAO.count());
   }
 
   @Test
@@ -758,6 +775,13 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     assertThrows(IllegalAccessException.class, () -> createPollWithOptions(testUser3Identity, 1));
   }
 
+  /** Ends a poll: the dates of a new poll are computed, an ended poll is made afterwards. */
+  private void endPoll(Poll poll) {
+    PollEntity entity = pollDAO.findById(poll.getId()).orElseThrow();
+    entity.setEndDate(new Date(System.currentTimeMillis() - 1000L));
+    pollDAO.save(entity);
+  }
+
   /** A poll has at least two options: the tests that need only one add this one. */
   private static PollOption secondOption() {
     PollOption option = new PollOption();
@@ -778,16 +802,14 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
   private Poll createPoll(org.exoplatform.services.security.Identity creator, List<PollOption> options) throws IllegalAccessException {
     Poll poll = new Poll();
     poll.setQuestion("q1");
-    poll.setCreatedDate(createdDate);
-    poll.setEndDate(endDate);
+    poll.setDurationType(ONE_WEEK);
     return pollService.createPoll(poll, options, space.getId(), MESSAGE, creator, new ArrayList<>());
   }
 
-  private Poll createPollWithTwoOptions(org.exoplatform.services.security.Identity creator, Date pollEndDate) throws IllegalAccessException {
+  private Poll createPollWithTwoOptions(org.exoplatform.services.security.Identity creator) throws IllegalAccessException {
     Poll poll = new Poll();
     poll.setQuestion("q1");
-    poll.setCreatedDate(createdDate);
-    poll.setEndDate(pollEndDate);
+    poll.setDurationType(ONE_WEEK);
     poll.setCreatorId(Long.parseLong(user1Identity.getId()));
     poll.setSpaceId(1L);
     PollOption pollOption1 = new PollOption();

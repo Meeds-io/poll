@@ -62,10 +62,6 @@ public class PollUtilsTest extends BasePollTest { // NOSONAR
 
   private static final String MESSAGE     = "Activity title";
 
-  private Date                createdDate = new Date(1508484583259L);
-
-  private Date                endDate     = new Date(11508484583260L);
-
   @Autowired
   private PollService   pollService;
 
@@ -75,8 +71,7 @@ public class PollUtilsTest extends BasePollTest { // NOSONAR
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity("testuser1");
     Poll poll = new Poll();
     poll.setQuestion("q1");
-    poll.setCreatedDate(createdDate);
-    poll.setEndDate(endDate);
+    poll.setDurationType("1week");
     poll.setCreatorId(Long.parseLong(user1Identity.getId()));
     poll.setSpaceId(1L);
     PollOption pollOption = new PollOption();
@@ -92,7 +87,7 @@ public class PollUtilsTest extends BasePollTest { // NOSONAR
     long pollDuration = PollUtils.getPollDuration(createdPoll);
 
     // Then
-    assertEquals(115740L, pollDuration);
+    assertEquals(7L, pollDuration);
   }
 
   @Test
