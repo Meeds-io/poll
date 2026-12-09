@@ -104,7 +104,7 @@ public class PollActivityProcessor extends BaseActivityProcessorPlugin {
         }
         pollRestEntity = RestEntityBuilder.fromPoll(poll, pollOptionRestEntities);
       } catch (IllegalAccessException e) {
-        LOG.warn("User {} attempt to access a non authorized poll with id {}", currentIdentity.getUserId(), pollId, e);
+        LOG.debug("User {} attempt to access a non authorized poll with id {}", currentIdentity.getUserId(), pollId);
       }
       activity.getLinkedProcessedEntities().put(PollUtils.POLL_ACTIVITY_TYPE, pollRestEntity);
     }
