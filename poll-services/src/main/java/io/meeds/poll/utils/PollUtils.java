@@ -135,7 +135,8 @@ public class PollUtils {
   public static Date computeEndDate(Date fromDate, String duration) {
     ZonedDateTime start = ZonedDateTime.ofInstant(fromDate.toInstant(), ZoneOffset.UTC);
     ZonedDateTime end;
-    switch (StringUtils.trimToEmpty(duration)) {
+    // Exact values only: the duration is stored as received
+    switch (StringUtils.defaultString(duration)) {
     case ONE_DAY_DURATION:
       end = start.plusDays(1);
       break;
@@ -149,8 +150,8 @@ public class PollUtils {
       end = start.plusDays(14);
       break;
     default:
-      throw new IllegalArgumentException("Invalid duration '" + duration
-          + "'. Allowed values are: 1day, 3days, 1week, 2weeks.");
+      // The code is answered as is by the REST API (400), for the client to translate
+      throw new IllegalArgumentException("poll.duration.invalid");
     }
     return toDate(end);
   }

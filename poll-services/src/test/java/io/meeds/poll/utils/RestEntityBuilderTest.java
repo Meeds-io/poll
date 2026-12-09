@@ -21,7 +21,7 @@ package io.meeds.poll.utils;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -157,13 +157,10 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
     pollRestEntity.setQuestion("q1");
     pollRestEntity.setDuration("");
 
-    // When
-    try {
-      RestEntityBuilder.toPoll(pollRestEntity);
-      fail("Should fail when a poll has an unexpected duration value");
-    } catch (IllegalStateException e) {
-      // Expected
-    }
+    // When: an unknown duration is a refusal the REST API answers 400 with its code
+    IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
+                                                    () -> RestEntityBuilder.toPoll(pollRestEntity));
+    assertEquals("poll.duration.invalid", refusal.getMessage());
     
     // Given
     pollRestEntity.setDuration("1day");

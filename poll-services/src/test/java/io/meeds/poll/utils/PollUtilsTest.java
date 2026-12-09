@@ -21,6 +21,7 @@ package io.meeds.poll.utils;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
@@ -119,6 +120,20 @@ public class PollUtilsTest extends BasePollTest { // NOSONAR
 
     // Then
     assertEquals(Long.parseLong(user1Identity.getId()), user1IdentityId);
+  }
+
+  @Test
+  public void computeEndDateRefusesAnUnknownDuration() {
+    Date start = new Date(1508484583259L);
+
+    for (String duration : new String[] { "1month", "", null, "1day ", " 1week" }) {
+      IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
+                                                      () -> PollUtils.computeEndDate(start, duration));
+      assertEquals("poll.duration.invalid", refusal.getMessage(), "duration [" + duration + "]");
+    }
+    // The legacy durations stay accepted, for the existing integrations
+    assertEquals(start.getTime() + 3 * 86400000L, PollUtils.computeEndDate(start, "3days").getTime());
+    assertEquals(start.getTime() + 14 * 86400000L, PollUtils.computeEndDate(start, "2weeks").getTime());
   }
 
   /** A poll has at least two options: the tests that need only one add this one. */
