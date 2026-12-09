@@ -55,7 +55,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
               dense>
               <extended-textarea
                 v-model.trim="option.data"
-                rows="2"
+                rows="1"
                 row-height="15"
                 :max-length="MAX_LENGTH"
                 class="custom-poll-textarea poll-option-field pt-0 mb-3 flex-grow-1"
