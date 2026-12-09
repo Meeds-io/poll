@@ -57,6 +57,9 @@ public class PollServiceImpl implements PollService {
   /** A poll has at most this many options, whatever the client. */
   private static final int MAX_OPTIONS = 10;
 
+  // 2038-01-02T00:00:00Z: the last day the poll drawer offers (2037-12-31) ends before it in every time zone
+  private static final long MAX_END_TIME = 2146003200000L;
+
   @Autowired
   private PollStorage     pollStorage;
 
@@ -99,7 +102,22 @@ public class PollServiceImpl implements PollService {
     // A scheduled poll runs its duration from its scheduled publication, not from now
     Date start = publicationStartTime != null && publicationStartTime > 0 ? new Date(publicationStartTime) : new Date();
     poll.setCreatedDate(start);
-    poll.setEndDate(PollUtils.computeEndDate(start, poll.getDurationType()));
+    if (PollUtils.CUSTOM_DURATION.equals(poll.getDurationType())) {
+      // A custom end date is kept as chosen: it must still be ahead, and after a scheduled publication
+      Date endDate = poll.getEndDate();
+      if (endDate == null || !endDate.after(new Date())) {
+        throw new IllegalArgumentException("poll.endDate.past");
+      }
+      if (!endDate.after(start)) {
+        throw new IllegalArgumentException("poll.endDate.beforePublication");
+      }
+    } else {
+      poll.setEndDate(PollUtils.computeEndDate(start, poll.getDurationType()));
+    }
+    // A MySQL TIMESTAMP column ends on 2038-01-19: refused here rather than failing in the database
+    if (poll.getEndDate().getTime() > MAX_END_TIME) {
+      throw new IllegalArgumentException("poll.endDate.tooLate");
+    }
     long currentUserIdentityId = PollUtils.getUserIdentityId(identityManager, currentIdentity.getUserId());
     poll.setCreatorId(currentUserIdentityId);
     poll.setSpaceId(Long.parseLong(spaceId));
@@ -285,9 +303,12 @@ public class PollServiceImpl implements PollService {
       activity.setPublicationStartTime(publicationStartTime);
       // The poll dates are computed again from the effective publication time,
       // so that the poll runs its whole duration once published, whatever it
-      // has been rescheduled or published immediately meanwhile
-      templateParams.put(PollUtils.POLL_PUBLICATION_DURATION,
-                         String.valueOf(createdPoll.getEndDate().getTime() - createdPoll.getCreatedDate().getTime()));
+      // has been rescheduled or published immediately meanwhile. A custom end
+      // date never moves: no duration is kept for it
+      if (!PollUtils.CUSTOM_DURATION.equals(createdPoll.getDurationType())) {
+        templateParams.put(PollUtils.POLL_PUBLICATION_DURATION,
+                           String.valueOf(createdPoll.getEndDate().getTime() - createdPoll.getCreatedDate().getTime()));
+      }
     }
     activity.setTemplateParams(templateParams);
 

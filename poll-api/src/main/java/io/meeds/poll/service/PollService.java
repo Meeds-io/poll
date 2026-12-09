@@ -47,9 +47,13 @@ public interface PollService {
   }
 
   /**
-   * Creates a new poll, which activity can be scheduled
+   * Creates a new poll, which activity can be scheduled. The dates of the poll
+   * are computed: it starts at the scheduled publication, else now, and ends
+   * after its duration type (1day, 1week, or the legacy 3days and 2weeks), or
+   * at its own end date when the duration type is custom.
    *
-   * @param poll {@link Poll} object to create
+   * @param poll {@link Poll} object to create, with its duration type, and its
+   *          end date for a custom one
    * @param pollOptions {@link Poll} options objects to create
    * @param spaceId {@link Space} id related to the {@link Poll} to be created
    * @param message Message of {@link Poll} activity to be created
@@ -60,6 +64,10 @@ public interface PollService {
    *          immediately
    * @return created {@link Poll} with generated technical identifier
    * @throws IllegalAccessException when the current user is not authorized to create a {@link Poll}
+   * @throws IllegalArgumentException with the code of the refusal as message:
+   *           poll.options.count, poll.message.required,
+   *           poll.duration.invalid, poll.endDate.past,
+   *           poll.endDate.beforePublication or poll.endDate.tooLate
    */
   Poll createPoll(Poll poll, // NOSONAR
                   List<PollOption> pollOptions,

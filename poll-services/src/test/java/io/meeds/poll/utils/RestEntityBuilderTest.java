@@ -167,6 +167,20 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
   }
   
   @Test
+  public void testToPollKeepsTheEndDateOfACustomDurationOnly() {
+    PollRestEntity custom = new PollRestEntity();
+    custom.setDuration("custom");
+    custom.setEndDateTime(1800000000000L);
+    PollRestEntity relative = new PollRestEntity();
+    relative.setDuration("1day");
+    relative.setEndDateTime(1800000000000L);
+
+    assertEquals(1800000000000L, RestEntityBuilder.toPoll(custom).getEndDate().getTime());
+    // A relative duration is computed by the service from the publication: a sent end date is ignored
+    assertNull(RestEntityBuilder.toPoll(relative).getEndDate());
+  }
+
+  @Test
   public void testToPollOptionsWithoutOptions() {
     // A request with no "options" is a poll with no option, which the service refuses with a 400
     assertEquals(0, RestEntityBuilder.toPollOptions(null).size());

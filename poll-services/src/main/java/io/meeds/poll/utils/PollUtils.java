@@ -46,6 +46,9 @@ public class PollUtils {
 
   public static final String TWO_WEEKS_DURATION               = "2weeks";
 
+  /** The poll ends on the date chosen by its creator, which never moves */
+  public static final String CUSTOM_DURATION                  = "custom";
+
   public static final String POLL_ACTIVITY_TYPE                = "poll";
 
   public static final String POLL_ID                           = "pollId";
