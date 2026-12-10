@@ -50,16 +50,52 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
             
             <v-list-item
               v-for="(option, index) in options"
-              :key="index"
+              :key="option.id"
               class="px-0"
               dense>
               <extended-textarea
-                v-model.trim="options[index].data"
-                rows="2"
+                v-model.trim="option.data"
+                rows="1"
                 row-height="15"
                 :max-length="MAX_LENGTH"
-                class="custom-poll-textarea pt-0 mb-3"
-                :placeholder="$t(`composer.poll.create.drawer.field.option${!option.required ? '.optional' : ''}`, {0: option.id})" />
+                class="custom-poll-textarea poll-option-field pt-0 mb-3 flex-grow-1"
+                :placeholder="$t(`composer.poll.create.drawer.field.option${!option.required ? '.optional' : ''}`, {0: index + 1})" />
+              <v-btn
+                v-if="!option.required"
+                :aria-label="$t('composer.poll.create.drawer.action.removeOption', {0: index + 1})"
+                :title="$t('composer.poll.create.drawer.action.removeOption', {0: index + 1})"
+                class="poll-option-remove ms-2 mb-3"
+                icon
+                @click="removeOption(index)">
+                <v-icon small>fas fa-times</v-icon>
+              </v-btn>
+              <span
+                v-else
+                class="poll-option-remove-slot ms-2 mb-3"></span>
+            </v-list-item>
+
+            <v-list-item
+              class="px-0 d-flex justify-space-between"
+              aria-live="polite"
+              dense>
+              <template v-if="canAddOption">
+                <v-btn
+                  class="poll-option-add px-0"
+                  color="primary"
+                  text
+                  @click="addOption">
+                  <v-icon small class="me-2">fas fa-plus</v-icon>
+                  {{ $t('composer.poll.create.drawer.action.addOption') }}
+                </v-btn>
+                <span class="poll-option-limit text-subtitle">
+                  {{ $t('composer.poll.create.drawer.optionsLimit') }}
+                </span>
+              </template>
+              <span
+                v-else
+                class="poll-option-max-reached text-subtitle">
+                {{ $t('composer.poll.create.drawer.maxOptionsReached') }}
+              </span>
             </v-list-item>
 
             <v-list-item
@@ -115,6 +151,8 @@ export default {
   data() {
     return {
       MAX_LENGTH: 1000,
+      MIN_OPTIONS: 2,
+      MAX_OPTIONS: 10,
       poll: {},
       options: [],
       pollCreated: false,
@@ -131,11 +169,14 @@ export default {
     isMobile() {
       return this.$vuetify.breakpoint.name === 'xs' || this.$vuetify.breakpoint.name === 'sm';
     },
+    canAddOption() {
+      return this.options.length < this.MAX_OPTIONS;
+    },
     checkPollOptionalOptions() {
-      return this.options.slice(-2).every(option => !option.data || option.data.length <= this.MAX_LENGTH );
+      return this.options.slice(this.MIN_OPTIONS).every(option => !option.data || option.data.length <= this.MAX_LENGTH );
     },
     checkPollAllOptions() {
-      return this.options && this.options.length !== 0 && this.options.slice(0,2).every(option => option.data !== null && option.data !== '' && option.data.length <= this.MAX_LENGTH ) && this.checkPollOptionalOptions;
+      return this.options && this.options.length !== 0 && this.options.slice(0, this.MIN_OPTIONS).every(option => option.data !== null && option.data !== '' && option.data.length <= this.MAX_LENGTH ) && this.checkPollOptionalOptions;
     },
     disableCreatePoll() {
       return !(Object.values(this.poll).length !== 0 && this.poll.question && this.poll.question.length <= this.MAX_LENGTH && this.checkPollAllOptions);
@@ -169,16 +210,6 @@ export default {
           id: 2,
           required: true,
           data: null
-        },
-        {
-          id: 3,
-          required: false,
-          data: null
-        },
-        {
-          id: 4,
-          required: false,
-          data: null
         }
       ];
       this.poll.duration = '1week';
@@ -199,6 +230,25 @@ export default {
     },
     closeDrawer() {
       this.$refs.createPollDrawer.close();
+    },
+    addOption() {
+      // The id only keys the field in the list: it never leaves the drawer
+      const nextId = Math.max(0, ...this.options.map(option => option.id)) + 1;
+      this.options.push({
+        id: nextId,
+        required: false,
+        data: null
+      });
+      // The add button may disappear (10th option): the keyboard focus goes to the new field
+      this.$nextTick(() => {
+        const fields = this.$el.querySelectorAll('.poll-option-field textarea');
+        fields[fields.length - 1]?.focus();
+      });
+    },
+    removeOption(index) {
+      this.options.splice(index, 1);
+      // The focused remove button is gone: the focus goes to the add button, always shown after a removal
+      this.$nextTick(() => this.$el.querySelector('.poll-option-add')?.focus());
     },
     createPoll() {
       if (!this.disableCreatePoll) {

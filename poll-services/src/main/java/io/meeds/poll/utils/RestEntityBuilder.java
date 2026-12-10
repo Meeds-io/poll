@@ -100,9 +100,13 @@ public class RestEntityBuilder {
   }
 
   public static final List<PollOption> toPollOptions(List<PollOptionRestEntity> pollOptionEntities) {
+    if (pollOptionEntities == null) {
+      return List.of();
+    }
     return pollOptionEntities.stream().map(pollOptionEntity -> {
       PollOption pollOption = new PollOption();
-      pollOption.setDescription(pollOptionEntity.getDescription());
+      // A null option is an option without text: the service refuses it like a blank one
+      pollOption.setDescription(pollOptionEntity == null ? null : pollOptionEntity.getDescription());
       return pollOption;
     }).toList();
   }
