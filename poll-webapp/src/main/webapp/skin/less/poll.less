@@ -30,6 +30,22 @@
         box-shadow: none;
       }
     }
+    .poll-option-field:not(.error--text) {
+      // An option is one line, as in the mockup: no room kept under it for the counter, which
+      // is for the question only; the length error of the field still shows.
+      // !important: the common extended-textarea style forces the details to show
+      .v-text-field__details {
+        display: none !important;
+      }
+      .v-input__slot {
+        margin-bottom: 0;
+      }
+    }
+    .poll-option-remove-slot {
+      // Keeps the first two fields as wide as the removable ones (default icon button size)
+      width: 36px;
+      flex-shrink: 0;
+    }
     select.poll-select-duration {
       padding: 5px 5px;
     }
