@@ -719,11 +719,15 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     Poll poll = createScheduledOneWeekPoll(testUser1Identity);
     long now = System.currentTimeMillis();
 
-    // The expected end date is the start plus the duration: a shorter duration shifts it
-    // Over a second away, the end date was changed by someone else
+    // The expected end date is the start plus the duration: another duration shifts it either way
+    // Over a second away, on either side, the end date was changed by someone else
     assertFalse(pollService.applyPublicationDates(poll.getId(), poll.getActivityId(), now, ONE_WEEK_MILLIS - 1500L));
-    // Within a second, it is the scheduled one read back without its milliseconds
+    assertFalse(pollService.applyPublicationDates(poll.getId(), poll.getActivityId(), now, ONE_WEEK_MILLIS + 1500L));
+    // Within a second, on either side, it is the scheduled one read back without its milliseconds
     assertTrue(pollService.applyPublicationDates(poll.getId(), poll.getActivityId(), now, ONE_WEEK_MILLIS - 500L));
+    // Another poll: the update above moved the dates of the first one
+    Poll otherPoll = createScheduledOneWeekPoll(testUser1Identity);
+    assertTrue(pollService.applyPublicationDates(otherPoll.getId(), otherPoll.getActivityId(), now, ONE_WEEK_MILLIS + 500L));
   }
 
   @Test
