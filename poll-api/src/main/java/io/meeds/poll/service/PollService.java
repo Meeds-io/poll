@@ -50,7 +50,8 @@ public interface PollService {
    * Creates a new poll, which activity can be scheduled. The dates of the poll
    * are computed: it starts at the scheduled publication, else now, and ends
    * after its duration type (1day, 1week, or the legacy 3days and 2weeks), or
-   * at its own end date when the duration type is custom.
+   * at its own end date when the duration type is custom, at most a month
+   * after its start.
    *
    * @param poll {@link Poll} object to create, with its duration type, and its
    *          end date for a custom one

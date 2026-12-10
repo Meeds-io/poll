@@ -18,6 +18,8 @@
  */
 package io.meeds.poll.service;
 
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -57,9 +59,6 @@ public class PollServiceImpl implements PollService {
 
   /** A poll has at most this many options, whatever the client. */
   private static final int MAX_OPTIONS = 10;
-
-  // 2038-01-02T00:00:00Z: the last day the poll drawer offers (2037-12-31) ends before it in every time zone
-  private static final long MAX_END_TIME = 2146003200000L;
 
   @Autowired
   private PollStorage     pollStorage;
@@ -112,12 +111,14 @@ public class PollServiceImpl implements PollService {
       if (!endDate.after(start)) {
         throw new IllegalArgumentException("poll.endDate.beforePublication");
       }
+      // At most a month after its start (decided with eXo), plus a day: the drawer offers whole days, which
+      // end at 23:59:59 in the creator's time zone
+      ZonedDateTime latestEnd = ZonedDateTime.ofInstant(start.toInstant(), ZoneOffset.UTC).plusMonths(1).plusDays(1);
+      if (endDate.toInstant().isAfter(latestEnd.toInstant())) {
+        throw new IllegalArgumentException("poll.endDate.tooLate");
+      }
     } else {
       poll.setEndDate(PollUtils.computeEndDate(start, poll.getDurationType()));
-    }
-    // A MySQL TIMESTAMP column ends on 2038-01-19: refused here rather than failing in the database
-    if (poll.getEndDate().getTime() > MAX_END_TIME) {
-      throw new IllegalArgumentException("poll.endDate.tooLate");
     }
     long currentUserIdentityId = PollUtils.getUserIdentityId(identityManager, currentIdentity.getUserId());
     poll.setCreatorId(currentUserIdentityId);

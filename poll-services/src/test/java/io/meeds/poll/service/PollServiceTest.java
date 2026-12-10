@@ -26,6 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -847,28 +849,23 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
   }
 
   @Test
-  public void createPollRefusesAnEndDateAfter2037() {
+  public void createPollRefusesACustomEndDateMoreThanAMonthAfterItsStart() throws IllegalAccessException {
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
-    // 2038-01-03: past what a MySQL TIMESTAMP holds (2038-01-19), with no margin for the time zones
-    Date end = new Date(2146089600000L);
+    ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
 
+    // Past a month and the one day margin for the end of the chosen day
+    Date tooLate = Date.from(now.plusMonths(1).plusDays(2).toInstant());
     IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
-                                                    () -> createCustomPoll(testUser1Identity, end, null));
-    assertEquals("poll.endDate.tooLate", refusal.getMessage());
-    // A relative duration after a far scheduled publication too
-    Poll poll = new Poll();
-    poll.setQuestion("q1");
-    poll.setDurationType(ONE_WEEK);
-    refusal = assertThrows(IllegalArgumentException.class,
-                           () -> pollService.createPoll(poll,
-                                                        List.of(secondOption(), secondOption()),
-                                                        space.getId(),
-                                                        MESSAGE,
-                                                        testUser1Identity,
-                                                        new ArrayList<>(),
-                                                        2146089600000L));
+                                                    () -> createCustomPoll(testUser1Identity, tooLate, null));
     assertEquals("poll.endDate.tooLate", refusal.getMessage());
     assertEquals(0, pollDAO.count());
+
+    // The last day the drawer offers ends within the margin
+    assertNotNull(createCustomPoll(testUser1Identity, Date.from(now.plusMonths(1).plusHours(12).toInstant()), null));
+    // A scheduled poll counts its month from its publication
+    long publicationStartTime = now.plusDays(10).toInstant().toEpochMilli();
+    Date endAfterPublication = Date.from(now.plusDays(10).plusMonths(1).toInstant());
+    assertNotNull(createCustomPoll(testUser1Identity, endAfterPublication, publicationStartTime));
   }
 
   @Test

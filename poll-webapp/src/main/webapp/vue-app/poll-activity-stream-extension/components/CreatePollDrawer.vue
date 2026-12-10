@@ -131,7 +131,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                     v-model="endDay"
                     :placeholder="$t('composer.poll.create.drawer.field.duration.endDate')"
                     :min-value="today"
-                    :max-value="MAX_END_DAY"
+                    :max-value="maxEndDay"
                     return-iso />
                 </div>
               </v-list-item>
@@ -177,11 +177,10 @@ export default {
       MAX_LENGTH: 1000,
       MIN_OPTIONS: 2,
       MAX_OPTIONS: 10,
-      // The server refuses a later end: a MySQL TIMESTAMP ends on 2038-01-19
-      MAX_END_DAY: '2037-12-31',
       poll: {},
       endDay: null,
       today: null,
+      maxEndDay: null,
       options: [],
       pollCreated: false,
       activityToolbarAction: false
@@ -250,7 +249,12 @@ export default {
     },
     openDrawer(event) {
       // The local day, as the date picker reads it: computed at each opening, a page can stay open overnight
-      this.today = this.$dateUtil.getISODate(new Date());
+      const now = new Date();
+      this.today = this.$dateUtil.getISODate(now);
+      // A month ahead, as the server allows (from the publication for a scheduled post, so never less):
+      // the same day next month, or its last day when it is shorter (January 31 gives February 28)
+      const lastDayOfNextMonth = new Date(now.getFullYear(), now.getMonth() + 2, 0).getDate();
+      this.maxEndDay = this.$dateUtil.getISODate(new Date(now.getFullYear(), now.getMonth() + 1, Math.min(now.getDate(), lastDayOfNextMonth)));
       if (event) {
         this.activityToolbarAction = event?.detail?.activityToolbarAction;
       }
