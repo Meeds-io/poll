@@ -37,9 +37,13 @@ import org.exoplatform.social.core.manager.ActivityManager;
 import io.meeds.poll.service.PollService;
 
 /**
- * Hides "Edit" on the scheduled post of a poll with a custom end date: the
- * post could otherwise be rescheduled after the end date of its poll. Any
- * other case is left to the default rule of social.
+ * Makes the scheduled post of a poll with a custom end date not editable until
+ * its publication: the post could otherwise be rescheduled after the end date
+ * of its poll. Social then refuses, for that post, "Edit", "Publish now"
+ * ({@code PUT /activities/{id}/publish}), the activity update
+ * ({@code PUT /activities/{id}}), attachment changes and the EVA tools
+ * update_activity and publish_scheduled_activity_now; cancelling the post
+ * still works. Any other case is left to the default rule of social.
  */
 @Component
 public class PollActivityTypePlugin extends ActivityTypePlugin {
