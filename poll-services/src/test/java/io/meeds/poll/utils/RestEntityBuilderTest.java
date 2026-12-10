@@ -21,6 +21,7 @@ package io.meeds.poll.utils;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -155,6 +156,7 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
     PollRestEntity pollRestEntity = new PollRestEntity();
     pollRestEntity.setQuestion("q1");
     pollRestEntity.setDuration("1day");
+    pollRestEntity.setVotesVisible(true);
 
     // When
     Poll poll = RestEntityBuilder.toPoll(pollRestEntity);
@@ -162,6 +164,9 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
     // Then: the dates are left to the service, which knows the scheduled publication
     assertEquals("q1", poll.getQuestion());
     assertEquals("1day", poll.getDurationType());
+    assertTrue(poll.isVotesVisible());
+    // Not sent: anonymous
+    assertFalse(RestEntityBuilder.toPoll(new PollRestEntity()).isVotesVisible());
     assertNull(poll.getCreatedDate());
     assertNull(poll.getEndDate());
   }
