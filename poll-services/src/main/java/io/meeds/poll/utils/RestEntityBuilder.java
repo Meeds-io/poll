@@ -18,44 +18,39 @@
  */
 package io.meeds.poll.utils;
 
-import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
 
 import org.exoplatform.commons.utils.CommonsUtils;
-import org.exoplatform.services.security.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 
 import io.meeds.poll.model.Poll;
 import io.meeds.poll.model.PollOption;
+import io.meeds.poll.model.PollView;
 import io.meeds.poll.rest.model.PollOptionRestEntity;
 import io.meeds.poll.rest.model.PollRestEntity;
-import io.meeds.poll.service.PollService;
 
 public class RestEntityBuilder {
 
   private RestEntityBuilder() {
   }
 
-  public static PollRestEntity fromPoll(PollService pollService,
-                                        Poll poll,
-                                        Identity currentUserIdentity) throws IllegalAccessException {
-    List<PollOption> pollOptions = pollService.getPollOptionsByPollId(poll.getId(), currentUserIdentity);
-    List<PollOptionRestEntity> pollOptionRestEntities = new ArrayList<>();
-    for (PollOption pollOption : pollOptions) {
-      int pollOptionVotes = pollService.getPollOptionTotalVotes(pollOption.getId(),
-                                                                String.valueOf(poll.getSpaceId()),
-                                                                currentUserIdentity);
-      boolean isPollOptionVoted = pollService.isPollOptionVoted(pollOption.getId(),
-                                                                String.valueOf(poll.getSpaceId()),
-                                                                currentUserIdentity);
-      PollOptionRestEntity pollOptionRestEntity = fromPollOption(pollOption,
-                                                                 pollOptionVotes,
-                                                                 isPollOptionVoted);
-      pollOptionRestEntities.add(pollOptionRestEntity);
-    }
-    return fromPoll(poll, pollOptionRestEntities);
+  public static final PollRestEntity fromPollView(PollView pollView) {
+    PollRestEntity pollRestEntity = new PollRestEntity();
+    pollRestEntity.setId(pollView.getId());
+    pollRestEntity.setQuestion(pollView.getQuestion());
+    pollRestEntity.setEndDateTime(pollView.getEndDate().getTime());
+    pollRestEntity.setCreator(pollView.getCreator());
+    pollRestEntity.setClosed(pollView.isClosed());
+    pollRestEntity.setOptions(pollView.getOptions()
+                                      .stream()
+                                      .map(option -> new PollOptionRestEntity(option.getId(),
+                                                                              option.getDescription(),
+                                                                              option.getVotes(),
+                                                                              option.getVoted()))
+                                      .toList());
+    return pollRestEntity;
   }
 
   public static final PollRestEntity fromPoll(Poll poll,
@@ -70,6 +65,16 @@ public class RestEntityBuilder {
       pollRestEntity.setCreator(identityManager.getIdentity(String.valueOf(poll.getCreatorId())).getRemoteId());
     }
     return pollRestEntity;
+  }
+
+  /**
+   * Builds an option without any data depending on the viewer (votes, voted).
+   */
+  public static final PollOptionRestEntity fromPollOption(PollOption pollOption) {
+    PollOptionRestEntity pollOptionRestEntity = new PollOptionRestEntity();
+    pollOptionRestEntity.setId(pollOption.getId());
+    pollOptionRestEntity.setDescription(pollOption.getDescription());
+    return pollOptionRestEntity;
   }
 
   public static final PollOptionRestEntity fromPollOption(PollOption pollOption, int votes, boolean voted) {
