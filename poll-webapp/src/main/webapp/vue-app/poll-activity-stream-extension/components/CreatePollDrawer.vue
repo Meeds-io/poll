@@ -101,7 +101,9 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
             <v-list-item
               class="px-0"
               dense>
-              <label class="subtitle-1 font-weight-bold mb-3 mt-5">
+              <label
+                for="pollSelectedDuration"
+                class="subtitle-1 font-weight-bold mb-3 mt-5">
                 {{ $t('composer.poll.create.drawer.field.duration.label') }}
               </label>
             </v-list-item>
@@ -114,11 +116,33 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                 v-model="poll.duration"
                 class="ignore-vuetify-classes poll-select-duration flex-grow-1">
                 <option value="1day">{{ $t('composer.poll.create.drawer.field.duration.oneDay') }}</option>
-                <option value="3days">{{ $t('composer.poll.create.drawer.field.duration.threeDays') }}</option>
                 <option value="1week">{{ $t('composer.poll.create.drawer.field.duration.oneWeek') }}</option>
-                <option value="2weeks">{{ $t('composer.poll.create.drawer.field.duration.twoWeeks') }}</option>
+                <option value="custom">{{ $t('composer.poll.create.drawer.field.duration.customDate') }}</option>
               </select>
             </v-list-item>
+            <template v-if="isCustomDuration">
+              <v-list-item
+                class="px-0 mt-2"
+                dense>
+                <!-- No label around it: the calendar opens inside, and a click on its blank parts
+                     would reach the field and close it. The placeholder names the field. -->
+                <div class="poll-end-date flex-grow-1">
+                  <date-picker
+                    v-model="endDay"
+                    :placeholder="$t('composer.poll.create.drawer.field.duration.endDate')"
+                    :min-value="today"
+                    :max-value="MAX_END_DAY"
+                    return-iso />
+                </div>
+              </v-list-item>
+              <v-list-item
+                class="px-0"
+                dense>
+                <span class="text-subtitle">
+                  {{ $t('composer.poll.create.drawer.field.duration.customDate.hint') }}
+                </span>
+              </v-list-item>
+            </template>
           </v-list>
         </v-form>
       </div>
@@ -153,7 +177,11 @@ export default {
       MAX_LENGTH: 1000,
       MIN_OPTIONS: 2,
       MAX_OPTIONS: 10,
+      // The server refuses a later end: a MySQL TIMESTAMP ends on 2038-01-19
+      MAX_END_DAY: '2037-12-31',
       poll: {},
+      endDay: null,
+      today: null,
       options: [],
       pollCreated: false,
       activityToolbarAction: false
@@ -169,6 +197,9 @@ export default {
     isMobile() {
       return this.$vuetify.breakpoint.name === 'xs' || this.$vuetify.breakpoint.name === 'sm';
     },
+    isCustomDuration() {
+      return this.poll.duration === 'custom';
+    },
     canAddOption() {
       return this.options.length < this.MAX_OPTIONS;
     },
@@ -179,7 +210,8 @@ export default {
       return this.options && this.options.length !== 0 && this.options.slice(0, this.MIN_OPTIONS).every(option => option.data !== null && option.data !== '' && option.data.length <= this.MAX_LENGTH ) && this.checkPollOptionalOptions;
     },
     disableCreatePoll() {
-      return !(Object.values(this.poll).length !== 0 && this.poll.question && this.poll.question.length <= this.MAX_LENGTH && this.checkPollAllOptions);
+      return !(Object.values(this.poll).length !== 0 && this.poll.question && this.poll.question.length <= this.MAX_LENGTH && this.checkPollAllOptions)
+        || (this.isCustomDuration && !this.endDay);
     },
     questionPlaceholder() {
       return this.$t('composer.poll.create.drawer.field.question');
@@ -199,7 +231,9 @@ export default {
   },
   methods: {
     intializeDrawerFields() {
-      this.poll = {};
+      // Created with its keys, so that the duration select is reactive
+      this.poll = {duration: '1week'};
+      this.endDay = null;
       this.options = [
         {
           id: 1,
@@ -212,10 +246,11 @@ export default {
           data: null
         }
       ];
-      this.poll.duration = '1week';
       this.pollCreated = false;
     },
     openDrawer(event) {
+      // The local day, as the date picker reads it: computed at each opening, a page can stay open overnight
+      this.today = this.$dateUtil.getISODate(new Date());
       if (event) {
         this.activityToolbarAction = event?.detail?.activityToolbarAction;
       }
@@ -224,7 +259,8 @@ export default {
       }
       else {
         this.options = JSON.parse(JSON.stringify(this.savedPoll.options));
-        Object.assign(this.poll,JSON.parse(JSON.stringify(this.savedPoll)));
+        this.poll = JSON.parse(JSON.stringify(this.savedPoll));
+        this.endDay = this.poll.endDay || null;
       }
       this.$nextTick().then(() =>  this.$refs.createPollDrawer.open());
     },
@@ -256,6 +292,15 @@ export default {
           this.poll.duration = document.getElementById('pollSelectedDuration').value;
         }
         this.poll.options = this.options;
+        // A custom date ends the poll at the end of the chosen day, in the creator's timezone
+        if (this.isCustomDuration) {
+          const [year, month, day] = this.endDay.split('-').map(Number);
+          this.poll.endDay = this.endDay;
+          this.poll.endDateTime = new Date(year, month - 1, day, 23, 59, 59).getTime();
+        } else {
+          delete this.poll.endDay;
+          delete this.poll.endDateTime;
+        }
         this.pollCreated = true;
         if (this.activityToolbarAction) {
           document.dispatchEvent(new CustomEvent('create-poll-toolbar-action', {detail: {

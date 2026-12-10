@@ -124,6 +124,7 @@ export default {
             };
           }),
         duration: this.savedPoll.duration,
+        endDateTime: this.savedPoll.endDateTime || null,
         message: scheduled ? detail.message : detail,
         files: this.files,
         publicationStartTime,
