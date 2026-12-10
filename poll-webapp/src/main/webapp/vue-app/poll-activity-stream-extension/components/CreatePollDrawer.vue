@@ -66,7 +66,6 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                 :title="$t('composer.poll.create.drawer.action.removeOption', {0: index + 1})"
                 class="poll-option-remove ms-2 mb-3"
                 icon
-                small
                 @click="removeOption(index)">
                 <v-icon small>fas fa-times</v-icon>
               </v-btn>
