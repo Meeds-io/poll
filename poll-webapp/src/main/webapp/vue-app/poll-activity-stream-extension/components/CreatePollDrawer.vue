@@ -88,13 +88,13 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                   <v-icon small class="me-2">fas fa-plus</v-icon>
                   {{ $t('composer.poll.create.drawer.action.addOption') }}
                 </v-btn>
-                <span class="poll-option-limit text-caption text-sub-title">
+                <span class="poll-option-limit text-subtitle">
                   {{ $t('composer.poll.create.drawer.optionsLimit') }}
                 </span>
               </template>
               <span
                 v-else
-                class="poll-option-max-reached text-subtitle-2 text-sub-title">
+                class="poll-option-max-reached text-subtitle">
                 {{ $t('composer.poll.create.drawer.maxOptionsReached') }}
               </span>
             </v-list-item>
