@@ -18,11 +18,15 @@
  */
 package io.meeds.poll.rest.model;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonInclude.Include;
+
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 @Data
+@JsonInclude(Include.NON_NULL)
 @AllArgsConstructor
 @NoArgsConstructor
 public class PollOptionRestEntity {
@@ -31,7 +35,7 @@ public class PollOptionRestEntity {
 
   private String  description;
 
-  private long    votes;
+  private Integer votes;
 
-  private boolean voted;
+  private Boolean voted;
 }
