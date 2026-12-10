@@ -40,8 +40,8 @@ import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import org.exoplatform.commons.utils.CommonsUtils;
 import org.exoplatform.services.security.ConversationState;
@@ -132,7 +132,7 @@ class PollActivityProcessorTest {
     // What is stored in the cache must not hold vote data, whatever the viewer
     verify(pollService, never()).getPollOptionTotalVotes(anyLong(), anyString(), any());
     verify(pollService, never()).isPollOptionVoted(anyLong(), anyString(), any());
-    JsonNode json = new ObjectMapper().valueToTree(processed);
+    JsonNode json = JsonMapper.builder().build().valueToTree(processed);
     assertFalse(json.has("closed"), "The cached poll must not carry a state computed at read time");
     for (JsonNode option : json.get("options")) {
       assertFalse(option.has("votes"), "The cached poll must not carry vote counts");

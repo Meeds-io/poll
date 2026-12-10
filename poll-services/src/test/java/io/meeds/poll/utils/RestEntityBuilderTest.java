@@ -33,8 +33,8 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import io.meeds.kernel.test.KernelExtension;
 import io.meeds.poll.BasePollTest;
@@ -125,7 +125,7 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
                                      List.of(new PollOptionView(2L, POLL_OPTION_DESCRIPTION, null, null)));
 
     // When
-    JsonNode json = new ObjectMapper().valueToTree(RestEntityBuilder.fromPollView(pollView));
+    JsonNode json = JsonMapper.builder().build().valueToTree(RestEntityBuilder.fromPollView(pollView));
 
     // Then: what is not visible is absent from the answer, not null
     JsonNode option = json.get("options").get(0);
