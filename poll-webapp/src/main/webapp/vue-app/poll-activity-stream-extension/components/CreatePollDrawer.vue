@@ -103,7 +103,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
               dense>
               <label
                 for="pollSelectedDuration"
-                class="subtitle-1 font-weight-bold mb-3 mt-5">
+                class="text-body font-weight-bold mb-3 mt-5">
                 {{ $t('composer.poll.create.drawer.field.duration.label') }}
               </label>
             </v-list-item>
