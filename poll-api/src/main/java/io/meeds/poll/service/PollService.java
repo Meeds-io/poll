@@ -18,11 +18,13 @@
  */
 package io.meeds.poll.service;
 
+import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.services.security.Identity;
 import org.exoplatform.social.core.activity.model.ActivityFile;
 
 import io.meeds.poll.model.Poll;
 import io.meeds.poll.model.PollOption;
+import io.meeds.poll.model.PollView;
 import io.meeds.poll.model.PollVote;
 import org.exoplatform.social.core.space.model.Space;
 
@@ -78,6 +80,19 @@ public interface PollService {
   Poll getPollById(long pollId, Identity currentIdentity) throws IllegalAccessException;
 
   /**
+   * Retrieves a poll as seen by a user: what the user did (voted options) and
+   * what the user may see (votes of the options).
+   *
+   * @param pollId technical identifier of a {@link Poll}
+   * @param currentIdentity User identity getting the {@link Poll}
+   * @return the {@link PollView} of the poll for this user
+   * @throws ObjectNotFoundException when the poll doesn't exist or when the
+   *           user is not allowed to view it, so that the existence of a poll
+   *           is not revealed
+   */
+  PollView getPollView(long pollId, Identity currentIdentity) throws ObjectNotFoundException;
+
+  /**
    * Retrieves the identifier of the space a poll was posted in. No access
    * check is applied and nothing but the space identifier is returned: this
    * exists for the space scope decision, not to read a poll.
@@ -116,7 +131,10 @@ public interface PollService {
    * @param currentIdentity User identity voting in the {@link Poll}
    * @return created {@link Poll} vote with generated technical identifier
    * @throws IllegalAccessException when the current user is not authorized to vote
+   * @deprecated since 7.3.0, for removal: the vote will move to a method
+   *             that also takes several answers
    */
+  @Deprecated(since = "7.3.0", forRemoval = true)
   PollVote vote(String pollOptionId, String spaceId, Identity currentIdentity) throws IllegalAccessException;
 
   /**
@@ -127,7 +145,9 @@ public interface PollService {
    * @param currentIdentity User identity
    * @return The {@link Poll} option total votes
    * @throws IllegalAccessException when the current user is not authorized to get the {@link Poll} option total votes
+   * @deprecated use {@link #getPollView}, since 7.3.0, for removal
    */
+  @Deprecated(since = "7.3.0", forRemoval = true)
   int getPollOptionTotalVotes(long pollOptionId, String spaceId, Identity currentIdentity) throws IllegalAccessException;
 
   /**
@@ -138,7 +158,9 @@ public interface PollService {
    * @param currentIdentity User identity to be checked if he has voted the {@link Poll} option
    * @return A {@code boolean} which indicates if the current identity has voted the {@link Poll} option
    * @throws IllegalAccessException when the current user is not authorized to check if the {@link Poll} option is voted
+   * @deprecated use {@link #getPollView}, since 7.3.0, for removal
    */
+  @Deprecated(since = "7.3.0", forRemoval = true)
   boolean isPollOptionVoted(long pollOptionId, String spaceId, Identity currentIdentity) throws IllegalAccessException;
 
   /**
@@ -166,6 +188,8 @@ public interface PollService {
    * @param currentIdentity User identifier representing The Voter
    * @param pollId technical identifier of the poll
    * @return boolean true if the user did already vote this Poll
+   * @deprecated use {@link #getPollView}, since 7.3.0, for removal
    */
+  @Deprecated(since = "7.3.0", forRemoval = true)
   boolean didVote(Identity currentIdentity, Long pollId);
 }

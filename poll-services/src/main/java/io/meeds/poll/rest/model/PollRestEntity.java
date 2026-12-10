@@ -20,6 +20,9 @@ package io.meeds.poll.rest.model;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonInclude.Include;
+
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -27,6 +30,7 @@ import lombok.NoArgsConstructor;
 import org.exoplatform.social.core.activity.model.ActivityFile;
 
 @Data
+@JsonInclude(Include.NON_NULL)
 @AllArgsConstructor
 @NoArgsConstructor
 public class PollRestEntity {
@@ -40,6 +44,9 @@ public class PollRestEntity {
   private long                       endDateTime;
 
   private String                     creator;
+
+  /** Null when the poll is not read for a viewer, e.g. in the activity. */
+  private Boolean                    closed;
 
   private String                     duration;
 
