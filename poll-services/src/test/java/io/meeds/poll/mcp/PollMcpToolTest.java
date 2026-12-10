@@ -135,7 +135,7 @@ class PollMcpToolTest {
     stubResults(created, 0, 0, false);
 
     PollResultModel result = pollMcpTool.createPoll(SPACE_ID, "Best day for the offsite?",
-                                                    List.of("Monday", "Friday"), "1week", null);
+                                                    List.of("Monday", "Friday"), " 1week ", null);
 
     assertNotNull(result);
     assertEquals(POLL_ID, result.getId());
@@ -154,8 +154,10 @@ class PollMcpToolTest {
     Space space = new Space();
     space.setId(String.valueOf(SPACE_ID));
     lenient().when(spaceService.getSpaceById(String.valueOf(SPACE_ID))).thenReturn(space);
-    assertThrows(IllegalArgumentException.class,
-                 () -> pollMcpTool.createPoll(SPACE_ID, "Q", List.of("a", "b"), "1month", null));
+    IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                                              () -> pollMcpTool.createPoll(SPACE_ID, "Q", List.of("a", "b"), "1month", null));
+    // A message the model can act on, not the code the REST API answers
+    assertEquals("Invalid duration '1month'. Allowed values are: 1day, 3days, 1week, 2weeks.", e.getMessage());
   }
 
   @Test

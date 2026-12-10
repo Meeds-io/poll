@@ -60,6 +60,12 @@ public class PollMcpTool implements McpToolPlugin {
 
   private static final int    DEFAULT_LIST_LIMIT  = 10;
 
+  // The relative durations a poll created by EVA can take (a custom end date needs the drawer)
+  private static final Set<String> RELATIVE_DURATIONS = Set.of(PollUtils.ONE_DAY_DURATION,
+                                                               PollUtils.THREE_DAYS_DURATION,
+                                                               PollUtils.ONE_WEEK_DURATION,
+                                                               PollUtils.TWO_WEEKS_DURATION);
+
   private static final int    MAX_LIST_LIMIT      = 20;
 
   private static final int    ACTIVITY_SCAN_LIMIT = 200;
@@ -101,7 +107,11 @@ public class PollMcpTool implements McpToolPlugin {
     if (cleanOptions.size() < 2) {
       throw new IllegalArgumentException("A poll needs at least 2 non-empty options.");
     }
-    Date endDate = PollUtils.computeEndDate(new Date(), duration);
+    String cleanDuration = StringUtils.trim(duration);
+    if (!RELATIVE_DURATIONS.contains(cleanDuration)) {
+      throw new IllegalArgumentException("Invalid duration '" + duration
+          + "'. Allowed values are: 1day, 3days, 1week, 2weeks.");
+    }
 
     Identity identity = getCurrentUserAclIdentity();
     Space space = spaceService.getSpaceById(String.valueOf(spaceId));
@@ -112,9 +122,7 @@ public class PollMcpTool implements McpToolPlugin {
 
     Poll poll = new Poll();
     poll.setQuestion(question.trim());
-    poll.setCreatedDate(new Date());
-    poll.setEndDate(endDate);
-    poll.setDurationType(duration);
+    poll.setDurationType(cleanDuration);
     List<PollOption> pollOptions = cleanOptions.stream().map(desc -> {
       PollOption pollOption = new PollOption();
       pollOption.setDescription(desc);
