@@ -51,6 +51,12 @@ import io.meeds.poll.utils.PollUtils;
 @Service
 public class PollServiceImpl implements PollService {
 
+  /** A poll has at least this many options, whatever the client. */
+  private static final int MIN_OPTIONS = 2;
+
+  /** A poll has at most this many options, whatever the client. */
+  private static final int MAX_OPTIONS = 10;
+
   @Autowired
   private PollStorage     pollStorage;
 
@@ -80,6 +86,11 @@ public class PollServiceImpl implements PollService {
                                                      currentIdentity.getUserId(),
                                                      poll.getQuestion(),
                                                      spaceId));
+    }
+    // An option without text is not an option: it is refused like a wrong count
+    if (pollOptions == null || pollOptions.size() < MIN_OPTIONS || pollOptions.size() > MAX_OPTIONS
+        || pollOptions.stream().anyMatch(option -> StringUtils.isBlank(option.getDescription()))) {
+      throw new IllegalArgumentException("poll.options.count");
     }
     // Without a message the poll activity cannot be saved: refused before the poll is stored
     if (message == null) {
