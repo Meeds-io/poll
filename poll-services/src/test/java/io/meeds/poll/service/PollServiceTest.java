@@ -697,6 +697,64 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
   }
 
   @Test
+  public void applyPublicationDatesMovesUntouchedDatesToThePostedTime() throws IllegalAccessException {
+    org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    Poll poll = createScheduledOneWeekPoll(testUser1Identity);
+    // A posted time with milliseconds: the dates must keep them
+    long postedTime = System.currentTimeMillis() + 1234L;
+
+    assertTrue(pollService.applyPublicationDates(poll.getId(), poll.getActivityId(), postedTime, ONE_WEEK_MILLIS));
+
+    // Within a second: MySQL TIMESTAMP keeps no fractional seconds
+    PollEntity stored = pollDAO.findById(poll.getId()).orElseThrow();
+    assertEquals(postedTime, stored.getCreatedDate().getTime(), 1000L);
+    assertEquals(postedTime + ONE_WEEK_MILLIS, stored.getEndDate().getTime(), 1000L);
+  }
+
+  @Test
+  public void applyPublicationDatesToleratesOneSecondOnTheEndDate() throws IllegalAccessException {
+    org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    Poll poll = createScheduledOneWeekPoll(testUser1Identity);
+    long now = System.currentTimeMillis();
+
+    // The expected end date is the start plus the duration: a shorter duration shifts it
+    // Over a second away, the end date was changed by someone else
+    assertFalse(pollService.applyPublicationDates(poll.getId(), poll.getActivityId(), now, ONE_WEEK_MILLIS - 1500L));
+    // Within a second, it is the scheduled one read back without its milliseconds
+    assertTrue(pollService.applyPublicationDates(poll.getId(), poll.getActivityId(), now, ONE_WEEK_MILLIS - 500L));
+  }
+
+  @Test
+  public void applyPublicationDatesWritesNothingOnceTheDatesChanged() throws IllegalAccessException {
+    org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    Poll poll = createScheduledOneWeekPoll(testUser1Identity);
+    // A close came first: the end date is no longer the scheduled one
+    endPoll(poll);
+    PollEntity closed = pollDAO.findById(poll.getId()).orElseThrow();
+
+    assertFalse(pollService.applyPublicationDates(poll.getId(), poll.getActivityId(), System.currentTimeMillis(), ONE_WEEK_MILLIS));
+
+    PollEntity stored = pollDAO.findById(poll.getId()).orElseThrow();
+    assertEquals(closed.getCreatedDate().getTime(), stored.getCreatedDate().getTime());
+    assertEquals(closed.getEndDate().getTime(), stored.getEndDate().getTime());
+  }
+
+  @Test
+  public void applyPublicationDatesIgnoresAnotherActivity() throws IllegalAccessException {
+    org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    Poll poll = createScheduledOneWeekPoll(testUser1Identity);
+    PollEntity before = pollDAO.findById(poll.getId()).orElseThrow();
+
+    // Only the activity the poll was posted with may move its dates
+    assertFalse(pollService.applyPublicationDates(poll.getId(), poll.getActivityId() + 1, System.currentTimeMillis(), ONE_WEEK_MILLIS));
+    assertFalse(pollService.applyPublicationDates(poll.getId() + 1000, poll.getActivityId(), System.currentTimeMillis(), ONE_WEEK_MILLIS));
+
+    PollEntity stored = pollDAO.findById(poll.getId()).orElseThrow();
+    assertEquals(before.getCreatedDate().getTime(), stored.getCreatedDate().getTime());
+    assertEquals(before.getEndDate().getTime(), stored.getEndDate().getTime());
+  }
+
+  @Test
   public void createPollKeepsACustomEndDate() throws IllegalAccessException {
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
     Date end = new Date(System.currentTimeMillis() + 3 * 86400000L);
@@ -876,6 +934,21 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
       options.add(option);
     }
     return createPoll(creator, options);
+  }
+
+  /** A one-week poll scheduled in one hour, whose dates run from that scheduled time. */
+  private Poll createScheduledOneWeekPoll(org.exoplatform.services.security.Identity creator) throws IllegalAccessException {
+    Poll poll = new Poll();
+    poll.setQuestion("q1");
+    poll.setDurationType(ONE_WEEK);
+    spaceService.addRedactor(space, user1Identity.getRemoteId());
+    return pollService.createPoll(poll,
+                                  List.of(secondOption(), secondOption()),
+                                  space.getId(),
+                                  MESSAGE,
+                                  creator,
+                                  new ArrayList<>(),
+                                  System.currentTimeMillis() + 3600000L);
   }
 
   private Poll createCustomPoll(org.exoplatform.services.security.Identity creator,

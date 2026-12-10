@@ -110,6 +110,19 @@ public interface PollService {
    *         exist
    */
   long getPollSpaceId(long pollId);
+
+  /**
+   * Moves the dates of a scheduled poll to its effective publication, only
+   * when the activity is the one the poll was posted with and when its dates
+   * are still the scheduled ones: a close that came first is never undone.
+   *
+   * @param pollId technical identifier of the {@link Poll}
+   * @param activityId identifier of the published activity
+   * @param postedTime effective publication time, in milliseconds
+   * @param durationMillis chosen duration of the poll, in milliseconds
+   * @return true when the dates were moved, false when nothing was written
+   */
+  boolean applyPublicationDates(long pollId, long activityId, long postedTime, long durationMillis);
   
   /**
    * Retrieves a poll option identified by its technical identifier.

@@ -40,6 +40,7 @@ import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.social.core.space.model.Space;
 import org.exoplatform.social.core.space.spi.SpaceService;
 
+import io.meeds.common.ContainerTransactional;
 import io.meeds.poll.model.Poll;
 import io.meeds.poll.model.PollOption;
 import io.meeds.poll.model.PollOptionView;
@@ -315,6 +316,31 @@ public class PollServiceImpl implements PollService {
     activityManager.saveActivityNoReturn(spaceIdentity, activity);
     createdPoll.setActivityId(Long.parseLong(activity.getId()));
     return pollStorage.updatePoll(createdPoll);
+  }
+
+  @Override
+  public boolean applyPublicationDates(long pollId, long activityId, long postedTime, long durationMillis) {
+    return applyPublicationDatesAtomically(pollId, activityId, postedTime, durationMillis);
+  }
+
+  /**
+   * Reads the scheduled dates and moves them in one transaction, with a
+   * conditional update rather than a row lock: a close that came first
+   * changed the end date, so nothing is written. Package-private: the woven
+   * aspect advises it, and it is no write API of its own.
+   */
+  @ContainerTransactional(atomic = true)
+  boolean applyPublicationDatesAtomically(long pollId, long activityId, long postedTime, long durationMillis) {
+    Poll poll = pollStorage.getPollById(pollId);
+    if (poll == null) {
+      return false;
+    }
+    Date expectedEndDate = new Date(poll.getCreatedDate().getTime() + durationMillis);
+    return pollStorage.updateDatesIfUnchanged(pollId,
+                                              activityId,
+                                              new Date(postedTime),
+                                              new Date(postedTime + durationMillis),
+                                              expectedEndDate);
   }
 
   private boolean canViewPoll(Space space, org.exoplatform.services.security.Identity currentIdentity) {

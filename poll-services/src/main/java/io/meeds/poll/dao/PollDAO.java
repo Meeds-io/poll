@@ -18,9 +18,33 @@
  */
 package io.meeds.poll.dao;
 
+import java.util.Date;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import io.meeds.poll.entity.PollEntity;
 
 public interface PollDAO extends JpaRepository<PollEntity, Long> {
+
+  /**
+   * Sets the dates of a poll only when it was posted with the given activity
+   * and its end date is still within the given bounds, in one statement.
+   *
+   * @return the number of updated polls: 0 or 1
+   */
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Query("""
+      UPDATE Poll p SET p.createdDate = :createdDate, p.endDate = :endDate
+      WHERE p.id = :pollId AND p.activityId = :activityId
+        AND p.endDate BETWEEN :expectedEndMin AND :expectedEndMax
+      """)
+  int updateDatesIfUnchanged(@Param("pollId") long pollId,
+                             @Param("activityId") long activityId,
+                             @Param("createdDate") Date createdDate,
+                             @Param("endDate") Date endDate,
+                             @Param("expectedEndMin") Date expectedEndMin,
+                             @Param("expectedEndMax") Date expectedEndMax);
 }

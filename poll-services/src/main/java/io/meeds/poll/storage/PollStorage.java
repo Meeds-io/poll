@@ -18,6 +18,7 @@
  */
 package io.meeds.poll.storage;
 
+import java.util.Date;
 import java.util.List;
 
 import org.springframework.stereotype.Repository;
@@ -72,6 +73,22 @@ public class PollStorage {
     PollEntity pollEntity = EntityMapper.toPollEntity(poll);
     pollEntity = pollDAO.save(pollEntity);
     return EntityMapper.fromPollEntity(pollEntity);
+  }
+
+  /**
+   * Sets the dates of a poll only when it was posted with the given activity
+   * and its end date is still the expected one. The one second tolerance
+   * covers a database keeping no fractional seconds (MySQL TIMESTAMP).
+   *
+   * @return true when the dates were updated
+   */
+  public boolean updateDatesIfUnchanged(long pollId, long activityId, Date createdDate, Date endDate, Date expectedEndDate) {
+    return pollDAO.updateDatesIfUnchanged(pollId,
+                                          activityId,
+                                          createdDate,
+                                          endDate,
+                                          new Date(expectedEndDate.getTime() - 1000L),
+                                          new Date(expectedEndDate.getTime() + 1000L)) > 0;
   }
 
   public PollVote createPollVote(PollVote pollVote) {
