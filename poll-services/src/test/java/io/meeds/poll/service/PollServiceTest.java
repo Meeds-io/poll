@@ -581,7 +581,9 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     spaceService.deleteSpace(space);
     assertNull(spaceService.getSpaceById(space.getId()));
 
-    // The poll row stays but its space is gone: same answer as an absent poll, not a server error
+    // The poll row stays but its space is gone: same answer as an absent poll, not a server error.
+    // This holds for a space member only: canViewPoll admits admin-group members and the super user
+    // without looking at the space, so for them getPollView still returns the view.
     assertThrows(ObjectNotFoundException.class, () -> pollService.getPollView(createdPoll.getId(), testUser1Identity));
   }
 
