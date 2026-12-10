@@ -177,6 +177,15 @@ public class PollServiceImpl implements PollService {
     return poll == null ? 0L : poll.getSpaceId();
   }
 
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public String getPollDurationType(long pollId) {
+    Poll poll = pollStorage.getPollById(pollId);
+    return poll == null ? null : poll.getDurationType();
+  }
+
   @Override
   public PollOption getPollOptionById(long pollOptionId, org.exoplatform.services.security.Identity currentIdentity) throws IllegalAccessException {
     PollOption pollOption = pollStorage.getPollOptionById(pollOptionId);

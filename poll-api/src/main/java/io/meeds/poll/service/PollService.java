@@ -112,6 +112,16 @@ public interface PollService {
   long getPollSpaceId(long pollId);
 
   /**
+   * Retrieves the duration type of a poll. No access check is applied and
+   * nothing else is returned: this exists for the edit rule of its scheduled
+   * post, which only ever refuses.
+   *
+   * @param pollId technical identifier of a {@link Poll}
+   * @return the duration type of the poll, or null when the poll doesn't exist
+   */
+  String getPollDurationType(long pollId);
+
+  /**
    * Moves the dates of a scheduled poll to its effective publication, only
    * when the activity is the one the poll was posted with and when its dates
    * are still the scheduled ones: a close that came first is never undone.
