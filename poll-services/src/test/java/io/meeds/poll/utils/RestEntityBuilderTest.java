@@ -76,6 +76,7 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
     poll.setEndDate(endDate);
     poll.setCreatorId(Long.parseLong(user1Identity.getId()));
     poll.setSpaceId(1L);
+    poll.setVotesVisible(true);
     PollOptionRestEntity pollOptionRestEntity = new PollOptionRestEntity();
     pollOptionRestEntity.setDescription(POLL_OPTION_DESCRIPTION);
     List<PollOptionRestEntity> pollOptionRestEntities = new ArrayList<>();
@@ -86,6 +87,8 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
 
     // Then
     assertEquals(1, pollRestEntity.getId());
+    // The activity payload carries the setting
+    assertEquals(Boolean.TRUE, pollRestEntity.getVotesVisible());
   }
   
   @Test
@@ -95,6 +98,7 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
                                      "q1",
                                      endDate,
                                      "creator",
+                                     true,
                                      true,
                                      List.of(new PollOptionView(2L, POLL_OPTION_DESCRIPTION, true, 3)));
 
@@ -107,6 +111,7 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
     assertEquals(endDate.getTime(), pollRestEntity.getEndDateTime());
     assertEquals("creator", pollRestEntity.getCreator());
     assertEquals(Boolean.TRUE, pollRestEntity.getClosed());
+    assertEquals(Boolean.TRUE, pollRestEntity.getVotesVisible());
     assertEquals(1, pollRestEntity.getOptions().size());
     PollOptionRestEntity option = pollRestEntity.getOptions().get(0);
     assertEquals(2L, option.getId());
@@ -123,6 +128,7 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
                                      endDate,
                                      null,
                                      false,
+                                     false,
                                      List.of(new PollOptionView(2L, POLL_OPTION_DESCRIPTION, null, null)));
 
     // When
@@ -134,6 +140,8 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
     assertFalse(option.has("voted"));
     assertFalse(json.has("creator"));
     assertEquals(false, json.get("closed").asBoolean());
+    // An anonymous poll says so: the setting is always returned
+    assertEquals(false, json.get("votesVisible").asBoolean());
   }
 
   @Test
