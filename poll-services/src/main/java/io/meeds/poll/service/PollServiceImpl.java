@@ -18,6 +18,8 @@
  */
 package io.meeds.poll.service;
 
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -40,6 +42,7 @@ import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.social.core.space.model.Space;
 import org.exoplatform.social.core.space.spi.SpaceService;
 
+import io.meeds.common.ContainerTransactional;
 import io.meeds.poll.model.Poll;
 import io.meeds.poll.model.PollOption;
 import io.meeds.poll.model.PollOptionView;
@@ -95,6 +98,27 @@ public class PollServiceImpl implements PollService {
     // Without a message the poll activity cannot be saved: refused before the poll is stored
     if (message == null) {
       throw new IllegalArgumentException("poll.message.required");
+    }
+    // A scheduled poll runs its duration from its scheduled publication, not from now
+    Date start = publicationStartTime != null && publicationStartTime > 0 ? new Date(publicationStartTime) : new Date();
+    poll.setCreatedDate(start);
+    if (PollUtils.CUSTOM_DURATION.equals(poll.getDurationType())) {
+      // A custom end date is kept as chosen: it must still be ahead, and after a scheduled publication
+      Date endDate = poll.getEndDate();
+      if (endDate == null || !endDate.after(new Date())) {
+        throw new IllegalArgumentException("poll.endDate.past");
+      }
+      if (!endDate.after(start)) {
+        throw new IllegalArgumentException("poll.endDate.beforePublication");
+      }
+      // At most a month after its start (decided with eXo), plus a day: the drawer offers whole days, which
+      // end at 23:59:59 in the creator's time zone
+      ZonedDateTime latestEnd = ZonedDateTime.ofInstant(start.toInstant(), ZoneOffset.UTC).plusMonths(1).plusDays(1);
+      if (endDate.toInstant().isAfter(latestEnd.toInstant())) {
+        throw new IllegalArgumentException("poll.endDate.tooLate");
+      }
+    } else {
+      poll.setEndDate(PollUtils.computeEndDate(start, poll.getDurationType()));
     }
     long currentUserIdentityId = PollUtils.getUserIdentityId(identityManager, currentIdentity.getUserId());
     poll.setCreatorId(currentUserIdentityId);
@@ -152,6 +176,15 @@ public class PollServiceImpl implements PollService {
   public long getPollSpaceId(long pollId) {
     Poll poll = pollStorage.getPollById(pollId);
     return poll == null ? 0L : poll.getSpaceId();
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public String getPollDurationType(long pollId) {
+    Poll poll = pollStorage.getPollById(pollId);
+    return poll == null ? null : poll.getDurationType();
   }
 
   @Override
@@ -281,15 +314,43 @@ public class PollServiceImpl implements PollService {
       activity.setPublicationStartTime(publicationStartTime);
       // The poll dates are computed again from the effective publication time,
       // so that the poll runs its whole duration once published, whatever it
-      // has been rescheduled or published immediately meanwhile
-      templateParams.put(PollUtils.POLL_PUBLICATION_DURATION,
-                         String.valueOf(createdPoll.getEndDate().getTime() - createdPoll.getCreatedDate().getTime()));
+      // has been rescheduled or published immediately meanwhile. A custom end
+      // date never moves: no duration is kept for it
+      if (!PollUtils.CUSTOM_DURATION.equals(createdPoll.getDurationType())) {
+        templateParams.put(PollUtils.POLL_PUBLICATION_DURATION,
+                           String.valueOf(createdPoll.getEndDate().getTime() - createdPoll.getCreatedDate().getTime()));
+      }
     }
     activity.setTemplateParams(templateParams);
 
     activityManager.saveActivityNoReturn(spaceIdentity, activity);
     createdPoll.setActivityId(Long.parseLong(activity.getId()));
     return pollStorage.updatePoll(createdPoll);
+  }
+
+  @Override
+  public boolean applyPublicationDates(long pollId, long activityId, long postedTime, long durationMillis) {
+    return applyPublicationDatesAtomically(pollId, activityId, postedTime, durationMillis);
+  }
+
+  /**
+   * Reads the scheduled dates and moves them in one transaction, with a
+   * conditional update rather than a row lock: a close that came first
+   * changed the end date, so nothing is written. Package-private: the woven
+   * aspect advises it, and it is no write API of its own.
+   */
+  @ContainerTransactional(atomic = true)
+  boolean applyPublicationDatesAtomically(long pollId, long activityId, long postedTime, long durationMillis) {
+    Poll poll = pollStorage.getPollById(pollId);
+    if (poll == null) {
+      return false;
+    }
+    Date expectedEndDate = new Date(poll.getCreatedDate().getTime() + durationMillis);
+    return pollStorage.updateDatesIfUnchanged(pollId,
+                                              activityId,
+                                              new Date(postedTime),
+                                              new Date(postedTime + durationMillis),
+                                              expectedEndDate);
   }
 
   private boolean canViewPoll(Space space, org.exoplatform.services.security.Identity currentIdentity) {

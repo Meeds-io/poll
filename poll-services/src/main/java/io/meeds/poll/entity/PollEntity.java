@@ -57,4 +57,7 @@ public class PollEntity implements Serializable {
   
   @Column(name = "SPACE_ID")
   private long              spaceId;
+
+  @Column(name = "DURATION_TYPE")
+  private String            durationType;
 }

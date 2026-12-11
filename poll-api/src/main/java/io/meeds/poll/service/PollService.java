@@ -47,9 +47,14 @@ public interface PollService {
   }
 
   /**
-   * Creates a new poll, which activity can be scheduled
+   * Creates a new poll, which activity can be scheduled. The dates of the poll
+   * are computed: it starts at the scheduled publication, else now, and ends
+   * after its duration type (1day, 1week, or the legacy 3days and 2weeks), or
+   * at its own end date when the duration type is custom, at most a month
+   * after its start.
    *
-   * @param poll {@link Poll} object to create
+   * @param poll {@link Poll} object to create, with its duration type, and its
+   *          end date for a custom one
    * @param pollOptions {@link Poll} options objects to create
    * @param spaceId {@link Space} id related to the {@link Poll} to be created
    * @param message Message of {@link Poll} activity to be created
@@ -60,6 +65,10 @@ public interface PollService {
    *          immediately
    * @return created {@link Poll} with generated technical identifier
    * @throws IllegalAccessException when the current user is not authorized to create a {@link Poll}
+   * @throws IllegalArgumentException with the code of the refusal as message:
+   *           poll.options.count, poll.message.required,
+   *           poll.duration.invalid, poll.endDate.past,
+   *           poll.endDate.beforePublication or poll.endDate.tooLate
    */
   Poll createPoll(Poll poll, // NOSONAR
                   List<PollOption> pollOptions,
@@ -102,6 +111,29 @@ public interface PollService {
    *         exist
    */
   long getPollSpaceId(long pollId);
+
+  /**
+   * Retrieves the duration type of a poll. No access check is applied and
+   * nothing else is returned: this exists for the edit rule of its scheduled
+   * post, which only ever refuses.
+   *
+   * @param pollId technical identifier of a {@link Poll}
+   * @return the duration type of the poll, or null when the poll doesn't exist
+   */
+  String getPollDurationType(long pollId);
+
+  /**
+   * Moves the dates of a scheduled poll to its effective publication, only
+   * when the activity is the one the poll was posted with and when its dates
+   * are still the scheduled ones: a close that came first is never undone.
+   *
+   * @param pollId technical identifier of the {@link Poll}
+   * @param activityId identifier of the published activity
+   * @param postedTime effective publication time, in milliseconds
+   * @param durationMillis chosen duration of the poll, in milliseconds
+   * @return true when the dates were moved, false when nothing was written
+   */
+  boolean applyPublicationDates(long pollId, long activityId, long postedTime, long durationMillis);
   
   /**
    * Retrieves a poll option identified by its technical identifier.
