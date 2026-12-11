@@ -49,6 +49,17 @@
     select.poll-select-duration {
       padding: 5px 5px;
     }
+    .poll-end-date .datePickerComponent {
+      // As wide as the duration select, as in the mockup (the common style fits the content)
+      width: 100%;
+      input {
+        width: 100%;
+      }
+      .v-menu__content {
+        // The menu takes the width of the field: it hugs the calendar instead
+        min-width: auto !important;
+      }
+    }
   }
 }
 
