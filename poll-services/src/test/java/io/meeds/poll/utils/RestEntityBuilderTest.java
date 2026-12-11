@@ -21,7 +21,6 @@ package io.meeds.poll.utils;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -155,26 +154,32 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
     // Given
     PollRestEntity pollRestEntity = new PollRestEntity();
     pollRestEntity.setQuestion("q1");
-    pollRestEntity.setDuration("");
-
-    // When
-    try {
-      RestEntityBuilder.toPoll(pollRestEntity);
-      fail("Should fail when a poll has an unexpected duration value");
-    } catch (IllegalStateException e) {
-      // Expected
-    }
-    
-    // Given
     pollRestEntity.setDuration("1day");
-    
+
     // When
     Poll poll = RestEntityBuilder.toPoll(pollRestEntity);
 
-    // Then
+    // Then: the dates are left to the service, which knows the scheduled publication
     assertEquals("q1", poll.getQuestion());
+    assertEquals("1day", poll.getDurationType());
+    assertNull(poll.getCreatedDate());
+    assertNull(poll.getEndDate());
   }
   
+  @Test
+  public void testToPollKeepsTheEndDateOfACustomDurationOnly() {
+    PollRestEntity custom = new PollRestEntity();
+    custom.setDuration("custom");
+    custom.setEndDateTime(1800000000000L);
+    PollRestEntity relative = new PollRestEntity();
+    relative.setDuration("1day");
+    relative.setEndDateTime(1800000000000L);
+
+    assertEquals(1800000000000L, RestEntityBuilder.toPoll(custom).getEndDate().getTime());
+    // A relative duration is computed by the service from the publication: a sent end date is ignored
+    assertNull(RestEntityBuilder.toPoll(relative).getEndDate());
+  }
+
   @Test
   public void testToPollOptionsWithoutOptions() {
     // A request with no "options" is a poll with no option, which the service refuses with a 400

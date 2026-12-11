@@ -22,7 +22,6 @@ import static io.meeds.poll.utils.PollUtils.POLL_ACTIVITY_TYPE;
 import static io.meeds.poll.utils.PollUtils.POLL_ID;
 import static io.meeds.poll.utils.PollUtils.POLL_PUBLICATION_DURATION;
 
-import java.util.Date;
 import java.util.Map;
 
 import jakarta.annotation.PostConstruct;
@@ -38,12 +37,11 @@ import org.exoplatform.social.core.activity.ActivityListenerPlugin;
 import org.exoplatform.social.core.activity.model.ExoSocialActivity;
 import org.exoplatform.social.core.manager.ActivityManager;
 
-import io.meeds.poll.model.Poll;
-import io.meeds.poll.storage.PollStorage;
+import io.meeds.poll.service.PollService;
 
 /**
- * Computes the dates of a scheduled poll when its activity is published,
- * for the activity of that poll only.
+ * Hands the publication of a scheduled poll activity to the poll service,
+ * which moves the dates of the poll of that activity only.
  */
 @Component
 public class PollActivityPublicationListener extends ActivityListenerPlugin {
@@ -55,9 +53,9 @@ public class PollActivityPublicationListener extends ActivityListenerPlugin {
   @Autowired
   private ActivityManager  activityManager;
 
-  /** Reads and updates the poll the activity references. */
+  /** Moves the dates of the poll. */
   @Autowired
-  private PollStorage      pollStorage;
+  private PollService      pollService;
 
   /**
    * Registers this listener on the activity events.
@@ -68,9 +66,10 @@ public class PollActivityPublicationListener extends ActivityListenerPlugin {
   }
 
   /**
-   * Computes the dates of the poll of a scheduled poll activity from its
-   * effective publication, when the activity is the one of that poll. Any other
-   * poll activity is ignored.
+   * Hands the effective publication of a scheduled poll activity to the poll
+   * service, which checks that the activity is the one of the poll and that
+   * the poll dates are untouched. The duration param is then blanked,
+   * whether the dates moved or not.
    *
    * @param event the activity creation event
    */
@@ -87,26 +86,15 @@ public class PollActivityPublicationListener extends ActivityListenerPlugin {
       // Not a scheduled poll activity being published
       return;
     }
+    if (!StringUtils.isNumeric(activity.getId())) {
+      // Not the activity of a poll, whose ids are numeric
+      return;
+    }
     try {
-      long durationMillis = Long.parseLong(templateParams.get(POLL_PUBLICATION_DURATION));
-      Poll poll = pollStorage.getPollById(Long.parseLong(templateParams.get(POLL_ID)));
-      if (poll == null) {
-        return;
-      }
-      if (!isActivityOfPoll(activity, poll)) {
-        // A poll activity only acts on the poll it is the activity of
-        LOG.debug("Ignoring the poll activity with id {} referencing the poll {}, whose activity is another one",
-                  activity.getId(),
-                  poll.getId());
-        return;
-      }
-      // The poll starts when it is effectively published, thus its duration
-      // stays the chosen one, for the poll itself as well as for the
-      // statistics computing it from its dates
-      Date publicationDate = new Date();
-      poll.setCreatedDate(publicationDate);
-      poll.setEndDate(new Date(publicationDate.getTime() + durationMillis));
-      pollStorage.updatePoll(poll);
+      pollService.applyPublicationDates(Long.parseLong(templateParams.get(POLL_ID)),
+                                        Long.parseLong(activity.getId()),
+                                        activity.getPostedTime(),
+                                        Long.parseLong(templateParams.get(POLL_PUBLICATION_DURATION)));
       // The param is blanked instead of being removed, since the activity
       // update merges the template params and thus doesn't persist a removal
       templateParams.put(POLL_PUBLICATION_DURATION, "");
@@ -114,20 +102,6 @@ public class PollActivityPublicationListener extends ActivityListenerPlugin {
     } catch (Exception e) {
       LOG.warn("Error computing the dates of the published poll of activity with id {}", activity.getId(), e);
     }
-  }
-
-  /**
-   * @param activity the poll activity being published
-   * @param poll the poll the activity references
-   * @return true when the activity id is the id of the activity the poll was
-   *         posted with, false otherwise, including when the activity id is
-   *         blank or not numeric or when the poll has no activity yet
-   */
-  boolean isActivityOfPoll(ExoSocialActivity activity, Poll poll) {
-    String activityId = activity.getId();
-    return poll.getActivityId() > 0
-           && StringUtils.isNumeric(activityId)
-           && Long.parseLong(activityId) == poll.getActivityId();
   }
 
 }

@@ -87,14 +87,12 @@ public class RestEntityBuilder {
   }
 
   public static final Poll toPoll(PollRestEntity pollRestEntity) {
-    Date createdDate = new Date();
     Poll poll = new Poll();
     poll.setQuestion(pollRestEntity.getQuestion());
-    poll.setCreatedDate(createdDate);
-    try {
-      poll.setEndDate(PollUtils.computeEndDate(createdDate, pollRestEntity.getDuration()));
-    } catch (IllegalArgumentException e) {
-      throw new IllegalStateException(e.getMessage());
+    // The dates are computed by the service, which knows the scheduled publication
+    poll.setDurationType(pollRestEntity.getDuration());
+    if (PollUtils.CUSTOM_DURATION.equals(pollRestEntity.getDuration()) && pollRestEntity.getEndDateTime() > 0) {
+      poll.setEndDate(new Date(pollRestEntity.getEndDateTime()));
     }
     return poll;
   }
