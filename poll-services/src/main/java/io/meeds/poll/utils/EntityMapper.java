@@ -40,7 +40,8 @@ public class EntityMapper {
                     pollEntity.getEndDate(),
                     pollEntity.getCreatorId(),
                     pollEntity.getActivityId(),
-                    pollEntity.getSpaceId());
+                    pollEntity.getSpaceId(),
+                    pollEntity.getDurationType());
   }
 
   public static PollEntity toPollEntity(Poll poll) {
@@ -57,6 +58,7 @@ public class EntityMapper {
     pollEntity.setActivityId(poll.getActivityId());
     pollEntity.setSpaceId(poll.getSpaceId());
     pollEntity.setCreatorId(poll.getCreatorId());
+    pollEntity.setDurationType(poll.getDurationType());
     return pollEntity;
   }
 

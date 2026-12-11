@@ -124,6 +124,7 @@ export default {
             };
           }),
         duration: this.savedPoll.duration,
+        endDateTime: this.savedPoll.endDateTime || null,
         message: scheduled ? detail.message : detail,
         files: this.files,
         publicationStartTime,
@@ -146,7 +147,12 @@ export default {
           this.savedPoll = {};
         })
         .catch(error => {
-          this.$root.$emit('alert-message', this.$t('composer.poll.create.drawer.error.message', {0: error}), 'error');
+          // A refusal with a known code shows its label; anything else (no code, an unexpected
+          // answer) keeps the generic message, never the raw text of the response
+          const errorLabel = `poll.error.${error?.code}`;
+          const message = error?.code && this.$te(errorLabel) ?
+            this.$t(errorLabel) : this.$t('composer.poll.create.drawer.error.message', {0: error});
+          this.$root.$emit('alert-message', message, 'error');
         })
         .finally(() => {
           document.dispatchEvent(new CustomEvent('activity-composer-closed'));
