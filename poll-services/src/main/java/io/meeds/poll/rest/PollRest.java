@@ -155,7 +155,7 @@ public class PollRest  {
              description = "This replaces the whole selection of the authenticated user on the poll: no option removes the vote.")
   @ApiResponses(value = { @ApiResponse(responseCode = "200", description = "The poll as the voter now sees it"),
                           @ApiResponse(responseCode = "400",
-                                       description = "A poll id that is not a number, or poll.closed, poll.options.unknown, poll.vote.single"),
+                                       description = "A poll id that is not a number, or poll.closed, poll.notPublished, poll.options.unknown, poll.vote.single"),
                           @ApiResponse(responseCode = "403", description = "Not a member of the space of the poll"),
                           @ApiResponse(responseCode = "404", description = "Poll not found or not viewable by the user"),
                           @ApiResponse(responseCode = "409", description = "poll.vote.conflict: the same vote was sent twice at once"),

@@ -196,6 +196,11 @@ public class PollServiceImpl implements PollService {
     if (!poll.getEndDate().after(new Date())) {
       throw new IllegalArgumentException("poll.closed");
     }
+    // Read before the transaction, never inside it: a stale read can only refuse, as a published post is never scheduled again
+    ExoSocialActivity activity = activityManager.getActivity(String.valueOf(poll.getActivityId()));
+    if (activity != null && activity.getPublicationStartTime() != null) {
+      throw new IllegalArgumentException("poll.notPublished");
+    }
     if (optionIds == null || optionIds.stream().anyMatch(Objects::isNull)) {
       throw new IllegalArgumentException("poll.options.unknown");
     }

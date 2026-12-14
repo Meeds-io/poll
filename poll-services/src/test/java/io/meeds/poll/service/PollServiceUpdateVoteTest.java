@@ -51,6 +51,7 @@ import org.exoplatform.services.listener.Listener;
 import org.exoplatform.services.listener.ListenerService;
 import org.exoplatform.services.security.Identity;
 import org.exoplatform.services.security.MembershipEntry;
+import org.exoplatform.social.core.manager.ActivityManager;
 
 import io.meeds.kernel.test.KernelExtension;
 import io.meeds.poll.BasePollTest;
@@ -89,6 +90,9 @@ public class PollServiceUpdateVoteTest extends BasePollTest { // NOSONAR
 
   @Autowired
   private PollService               pollService;
+
+  @Autowired
+  private ActivityManager           activityManager;
 
   @Autowired
   private PollDAO                   pollDAO;
@@ -284,6 +288,26 @@ public class PollServiceUpdateVoteTest extends BasePollTest { // NOSONAR
   }
 
   @Test
+  public void aPostStillScheduledRefusesAnyVote() throws Exception {
+    Poll poll = createPoll(false, 2, System.currentTimeMillis() + 3_600_000L);
+    List<Long> options = optionIds(poll);
+
+    IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                                              () -> pollService.updateVote(poll.getId(), List.of(options.get(0)), voter));
+    assertEquals("poll.notPublished", e.getMessage());
+    // A removal is refused the same way, before anything is read or written
+    e = assertThrows(IllegalArgumentException.class, () -> pollService.updateVote(poll.getId(), List.of(), voter));
+    assertEquals("poll.notPublished", e.getMessage());
+    assertEquals(0, pollVoteDAO.count());
+    assertEquals(List.of(), EVENTS);
+
+    // Once the post is published, the vote goes through
+    activityManager.publishScheduledActivity(String.valueOf(poll.getActivityId()));
+    pollService.updateVote(poll.getId(), List.of(options.get(0)), voter);
+    assertEquals(List.of(options.get(0)), selection(poll));
+  }
+
+  @Test
   public void onlyAMemberOfTheSpaceOfThePollCanVote() throws Exception {
     Poll poll = createPoll(false, 2);
     List<Long> selection = List.of(optionIds(poll).get(0));
@@ -352,6 +376,10 @@ public class PollServiceUpdateVoteTest extends BasePollTest { // NOSONAR
   }
 
   private Poll createPoll(boolean multipleAnswers, int optionsCount) throws IllegalAccessException {
+    return createPoll(multipleAnswers, optionsCount, null);
+  }
+
+  private Poll createPoll(boolean multipleAnswers, int optionsCount, Long publicationStartTime) throws IllegalAccessException {
     Poll poll = new Poll();
     poll.setQuestion("q1");
     poll.setDurationType(PollUtils.ONE_WEEK_DURATION);
@@ -362,7 +390,7 @@ public class PollServiceUpdateVoteTest extends BasePollTest { // NOSONAR
       option.setDescription("option" + i);
       options.add(option);
     }
-    return pollService.createPoll(poll, options, space.getId(), "message", new Identity(TESTUSER_1), new ArrayList<>());
+    return pollService.createPoll(poll, options, space.getId(), "message", new Identity(TESTUSER_1), new ArrayList<>(), publicationStartTime);
   }
 
   private List<Long> optionIds(Poll poll) throws IllegalAccessException {
