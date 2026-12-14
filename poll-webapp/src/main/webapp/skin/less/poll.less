@@ -114,10 +114,6 @@
 	  }
       .answer {
         padding: 5px 0;
-        // The option content is laid over the gauge: its margin keeps the radio or checkbox off the border
-        .v-progress-linear__content {
-          padding-inline-start: 12px;
-        }
         .vote-content {
           position: relative;
           z-index: 1;
@@ -142,6 +138,11 @@
       .voteAnswer {
         position: relative;
         margin-top: 10px;
+        // The option content is laid over the gauge: this padding keeps the radio or checkbox off the border.
+        // Only for the options of an open poll: a finished poll has no control to keep off the border.
+        &.poll-option-control .v-progress-linear__content {
+          padding-inline-start: 12px;
+        }
         .voteBackground {
           position: absolute;
           width: 0%;

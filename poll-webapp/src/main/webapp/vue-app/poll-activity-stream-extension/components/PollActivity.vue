@@ -19,10 +19,13 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 <template>
   <div id="poll-activity">
     <div class="poll-content">
-      <div class="question" v-sanitized-html="poll.question"></div>
+      <div
+        :id="`poll-${poll.id}-question`"
+        class="question"
+        v-sanitized-html="poll.question"></div>
       <div
         :role="finalResults ? null : (poll.multipleAnswers ? 'group' : 'radiogroup')"
-        :aria-label="finalResults ? null : poll.question"
+        :aria-labelledby="finalResults ? null : `poll-${poll.id}-question`"
         class="answer-content">
         <!-- An open poll: each option is a radio button (single choice) or a checkbox (multiple answers) -->
         <div
@@ -32,7 +35,8 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
           :tabindex="finalResults ? null : 0"
           :aria-checked="finalResults ? null : String(!!answer.voted)"
           :aria-disabled="finalResults || isSpaceMember ? null : 'true'"
-          :aria-label="finalResults ? null : answer.description"
+          :aria-labelledby="finalResults ? null : `poll-${poll.id}-answer-${index}`"
+          :aria-describedby="!finalResults && visibleResults && answer.percent ? `poll-${poll.id}-percent-${index}` : null"
           :class="{ voteAnswer: true, 'poll-option-control': !finalResults, [answer.class]: (answer.class) }"
           @click="!finalResults && handleVote(answer)"
           @keydown.enter.space.prevent="!finalResults && !$event.repeat && handleVote(answer)">
@@ -54,9 +58,11 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                     </v-icon>
                     <span
                       v-if="answer.percent"
+                      :id="`poll-${poll.id}-percent-${index}`"
                       class="vote-percent"
                       v-text="answer.percent"></span>
                     <span
+                      :id="`poll-${poll.id}-answer-${index}`"
                       class="vote-content text-truncate"
                       :title="answer.description"
                       v-sanitized-html="answer.description"></span>
@@ -74,6 +80,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                   {{ controlIcon(answer) }}
                 </v-icon>
                 <span
+                  :id="`poll-${poll.id}-answer-${index}`"
                   :class="`vote-content ${isPollCreator && 'vote-content-poll-creator'}`" 
                   v-sanitized-html="answer.description"></span>
               </div>
@@ -94,9 +101,11 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                     </v-icon>
                     <span
                       v-if="answer.percent"
+                      :id="`poll-${poll.id}-percent-${index}`"
                       class="vote-percent"
                       v-text="answer.percent"></span>
                     <span
+                      :id="`poll-${poll.id}-answer-${index}`"
                       class="vote-content text-truncate"
                       :title="answer.description"
                       v-sanitized-html="answer.description"></span>
@@ -200,7 +209,7 @@ export default {
   computed: {
     // Follows the poll: a vote shows the results, removing it hides them again, with no reload
     visibleResults() {
-      return !!this.showResults;
+      return this.showResults;
     },
     answers() {
       return this.poll && this.poll.options;
@@ -221,7 +230,7 @@ export default {
     settings() {
       const settings = [];
       if (this.poll.multipleAnswers) {
-        settings.push({key: 'poll-multiple-answers', label: this.$t('activity.poll.multipleAnswers')});
+        settings.push({key: 'poll-multiple-answers-setting', label: this.$t('activity.poll.multipleAnswers')});
       }
       if (this.poll.votesVisible) {
         settings.push({key: 'poll-votes-visible', label: this.$t('activity.poll.votesVisible')});

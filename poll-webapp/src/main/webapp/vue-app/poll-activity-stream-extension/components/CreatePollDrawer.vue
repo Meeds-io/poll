@@ -287,7 +287,7 @@ export default {
   },
   methods: {
     intializeDrawerFields() {
-      // Created with its keys, so that the duration select and the votes visibility are reactive
+      // Created with its keys, so that the duration select, the votes visibility and the multiple answers switch are reactive
       this.poll = {duration: '1week', votesVisible: false, multipleAnswers: false};
       this.endDay = null;
       this.options = [
