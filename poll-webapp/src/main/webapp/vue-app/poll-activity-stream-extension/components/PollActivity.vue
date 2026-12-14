@@ -35,7 +35,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
           :aria-label="finalResults ? null : answer.description"
           :class="{ voteAnswer: true, 'poll-option-control': !finalResults, [answer.class]: (answer.class) }"
           @click="!finalResults && handleVote(answer)"
-          @keydown.enter.space.prevent="!finalResults && handleVote(answer)">
+          @keydown.enter.space.prevent="!finalResults && !$event.repeat && handleVote(answer)">
           <template v-if="!finalResults">
             <div v-if="!visibleResults">
               <v-progress-linear
