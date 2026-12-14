@@ -219,7 +219,7 @@ public class PollServiceImpl implements PollService {
       }
       throw e;
     }
-    // Committed: the events may now leave (points on the first vote only, spec 3.4 Vote transitions)
+    // Committed: the events may now leave (none to some votes, some to none removes, spec 3.4 Vote transitions)
     if (previousSelection.isEmpty() && !selection.isEmpty()) {
       PollUtils.broadcastEvent(PollUtils.VOTE_POLL, currentIdentity.getUserId(), poll);
     } else if (!previousSelection.isEmpty() && selection.isEmpty()) {

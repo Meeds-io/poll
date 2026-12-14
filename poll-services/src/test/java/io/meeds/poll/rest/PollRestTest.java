@@ -199,6 +199,8 @@ class PollRestTest {
   void updateVoteWithANonNumericIdAnswers400WithNoStore() throws Exception {
     assertRefusal(pollRest.updateVote("abc", new PollVoteRestEntity(List.of(7L))), 400, null);
     assertRefusal(pollRest.updateVote(" ", new PollVoteRestEntity(List.of(7L))), 400, null);
+    // Digits only, but beyond a long: refused the same way, never with the text of the parsing error
+    assertRefusal(pollRest.updateVote("99999999999999999999", new PollVoteRestEntity(List.of(7L))), 400, null);
     verify(pollService, never()).updateVote(anyLong(), any(), any());
   }
 

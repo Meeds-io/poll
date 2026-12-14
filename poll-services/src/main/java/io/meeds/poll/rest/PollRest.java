@@ -155,10 +155,11 @@ public class PollRest  {
              description = "This replaces the whole selection of the authenticated user on the poll: no option removes the vote.")
   @ApiResponses(value = { @ApiResponse(responseCode = "200", description = "The poll as the voter now sees it"),
                           @ApiResponse(responseCode = "400",
-                                       description = "poll.closed, poll.options.unknown or poll.vote.single"),
+                                       description = "A poll id that is not a number, or poll.closed, poll.options.unknown, poll.vote.single"),
                           @ApiResponse(responseCode = "403", description = "Not a member of the space of the poll"),
                           @ApiResponse(responseCode = "404", description = "Poll not found or not viewable by the user"),
-                          @ApiResponse(responseCode = "409", description = "poll.vote.conflict: the same vote was sent twice at once"), })
+                          @ApiResponse(responseCode = "409", description = "poll.vote.conflict: the same vote was sent twice at once"),
+                          @ApiResponse(responseCode = "500", description = "Internal server error"), })
   public ResponseEntity<?> updateVote(
                                       @Parameter(description = "Poll id", required = true)
                                       @PathVariable("id")
@@ -170,9 +171,6 @@ public class PollRest  {
                                       PollVoteRestEntity vote) {
     Identity currentIdentity = ConversationState.getCurrent().getIdentity();
     // Parsed here rather than by Spring, whose 400 would carry no Cache-Control
-    if (!StringUtils.isNumeric(pollId)) {
-      return ResponseEntity.badRequest().cacheControl(NO_STORE).build();
-    }
     try {
       PollView pollView = pollService.updateVote(Long.parseLong(pollId), vote == null ? null : vote.getOptionIds(), currentIdentity);
       return ResponseEntity.ok().cacheControl(NO_STORE).body(RestEntityBuilder.fromPollView(pollView));
@@ -183,10 +181,14 @@ public class PollRest  {
       return ResponseEntity.notFound().cacheControl(NO_STORE).build();
     } catch (IllegalAccessException e) {
       LOG.debug("User '{}' attempts to vote in poll {} out of its space", currentIdentity.getUserId(), pollId);
-      return ResponseEntity.status(HTTPStatus.FORBIDDEN).cacheControl(NO_STORE).build();
+      return ResponseEntity.status(HttpStatus.FORBIDDEN).cacheControl(NO_STORE).build();
     } catch (PollVoteConflictException e) {
       LOG.debug("The vote of user '{}' in poll {} crossed another of their requests", currentIdentity.getUserId(), pollId);
       return ResponseEntity.status(HttpStatus.CONFLICT).cacheControl(NO_STORE).body(e.getMessage());
+    } catch (NumberFormatException e) {
+      // Before IllegalArgumentException, whose subclass it is: its text is not a code
+      LOG.debug("User '{}' attempts to vote in a poll with the non numeric id '{}'", currentIdentity.getUserId(), pollId);
+      return ResponseEntity.badRequest().cacheControl(NO_STORE).build();
     } catch (IllegalArgumentException e) {
       LOG.debug("User '{}' sends an invalid vote in poll {}: {}", currentIdentity.getUserId(), pollId, e.getMessage());
       return ResponseEntity.badRequest().cacheControl(NO_STORE).body(e.getMessage());
