@@ -59,6 +59,7 @@ import io.meeds.poll.dao.PollDAO;
 import io.meeds.poll.dao.PollOptionDAO;
 import io.meeds.poll.dao.PollVoteDAO;
 import io.meeds.poll.entity.PollEntity;
+import io.meeds.poll.entity.PollVoteEntity;
 import io.meeds.poll.model.Poll;
 import io.meeds.poll.model.PollOption;
 import io.meeds.poll.model.PollOptionView;
@@ -295,7 +296,9 @@ public class PollServiceUpdateVoteTest extends BasePollTest { // NOSONAR
     IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                                               () -> pollService.updateVote(poll.getId(), List.of(options.get(0)), voter));
     assertEquals("poll.notPublished", e.getMessage());
-    // A removal is refused the same way, before anything is read or written
+    // Refused before anything is written: the vote is not stored, even for a moment
+    assertEquals(0, pollVoteDAO.count());
+    // A removal is refused the same way
     e = assertThrows(IllegalArgumentException.class, () -> pollService.updateVote(poll.getId(), List.of(), voter));
     assertEquals("poll.notPublished", e.getMessage());
     assertEquals(0, pollVoteDAO.count());
@@ -305,6 +308,57 @@ public class PollServiceUpdateVoteTest extends BasePollTest { // NOSONAR
     activityManager.publishScheduledActivity(String.valueOf(poll.getActivityId()));
     pollService.updateVote(poll.getId(), List.of(options.get(0)), voter);
     assertEquals(List.of(options.get(0)), selection(poll));
+  }
+
+  @Test
+  public void aPostStillScheduledKeepsTheVoteItAlreadyHas() throws Exception {
+    Poll poll = createPoll(false, 2, System.currentTimeMillis() + 3_600_000L);
+    // A vote that is already there: the service itself refuses to create one on a scheduled post
+    PollVoteEntity existing = new PollVoteEntity();
+    existing.setPollOption(pollOptionDAO.findById(optionIds(poll).get(0)).orElseThrow());
+    existing.setVoterId(Long.parseLong(user2Identity.getId()));
+    existing.setVoteDate(new Date());
+    pollVoteDAO.save(existing);
+
+    IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                                              () -> pollService.updateVote(poll.getId(), List.of(), voter));
+
+    assertEquals("poll.notPublished", e.getMessage());
+    // The removal is refused before it deletes the vote, and no points are cancelled
+    assertEquals(1, pollVoteDAO.count());
+    assertEquals(List.of(), EVENTS);
+  }
+
+  @Test
+  public void aPollWhoseActivityIsGoneIsNotScheduled() throws Exception {
+    Poll poll = createPoll(false, 2, System.currentTimeMillis() + 3_600_000L);
+    activityManager.deleteActivity(String.valueOf(poll.getActivityId()));
+    List<Long> options = optionIds(poll);
+
+    pollService.updateVote(poll.getId(), List.of(options.get(0)), voter);
+
+    // Nothing says the post is scheduled: the vote goes through
+    assertEquals(List.of(options.get(0)), selection(poll));
+  }
+
+  @Test
+  public void aRefusalOfAccessComesBeforeAnyOtherRefusal() throws Exception {
+    Identity outsider = new Identity(TESTUSER_3);
+    Identity administrator = new Identity(TESTUSER_3, List.of(new MembershipEntry("/platform/administrators")));
+    // On a scheduled post, a user who is not a member never learns it is scheduled, whether they vote or remove a vote
+    Poll scheduled = createPoll(false, 2, System.currentTimeMillis() + 3_600_000L);
+    for (List<Long> selection : List.of(List.of(optionIds(scheduled).get(0)), List.<Long> of())) {
+      assertThrows(ObjectNotFoundException.class, () -> pollService.updateVote(scheduled.getId(), selection, outsider));
+      assertThrows(IllegalAccessException.class, () -> pollService.updateVote(scheduled.getId(), selection, administrator));
+    }
+    // A user who is not a member removes nothing: refused, the vote of a member stays and no points are cancelled
+    Poll poll = createPoll(false, 2);
+    pollService.updateVote(poll.getId(), List.of(optionIds(poll).get(0)), voter);
+    EVENTS.clear();
+    assertThrows(ObjectNotFoundException.class, () -> pollService.updateVote(poll.getId(), List.of(), outsider));
+    assertThrows(IllegalAccessException.class, () -> pollService.updateVote(poll.getId(), List.of(), administrator));
+    assertEquals(1, pollVoteDAO.count());
+    assertEquals(List.of(), EVENTS);
   }
 
   @Test

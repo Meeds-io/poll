@@ -109,7 +109,7 @@ class AnalyticsPollListenerTest {
   }
 
   @Test
-  void aChangedOrRemovedVoteRecordsNoStatistic() {
+  void theListenerHearsOnlyTheCreationAndTheVote() {
     listener.init();
 
     // The listener hears the creation and the vote only: a removal reaches nothing that records a statistic

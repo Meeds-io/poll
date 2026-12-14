@@ -196,7 +196,8 @@ public class PollServiceImpl implements PollService {
     if (!poll.getEndDate().after(new Date())) {
       throw new IllegalArgumentException("poll.closed");
     }
-    // Read before the transaction, never inside it: a stale read can only refuse, as a published post is never scheduled again
+    // Read before the transaction, never inside it: a stale read can only refuse, as a published post is never scheduled again.
+    // A poll whose activity is gone has no scheduled post: the vote goes through
     ExoSocialActivity activity = activityManager.getActivity(String.valueOf(poll.getActivityId()));
     if (activity != null && activity.getPublicationStartTime() != null) {
       throw new IllegalArgumentException("poll.notPublished");
@@ -224,7 +225,8 @@ public class PollServiceImpl implements PollService {
       }
       throw e;
     }
-    // Committed: the events may now leave (none to some votes, some to none removes, spec 3.4 Vote transitions)
+    // Committed: the events may now leave. votePoll when the voter had no vote and now has one, removeVote when the vote is
+    // gone, nothing for a change of options
     if (previousSelection.isEmpty() && !selection.isEmpty()) {
       PollUtils.broadcastEvent(PollUtils.VOTE_POLL, currentIdentity.getUserId(), poll);
     } else if (!previousSelection.isEmpty() && selection.isEmpty()) {
