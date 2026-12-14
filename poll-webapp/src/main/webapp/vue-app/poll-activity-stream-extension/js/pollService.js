@@ -57,19 +57,3 @@ export const updateVote = (pollId, optionIds) => {
     body: JSON.stringify({optionIds}),
   }).then(handleResponse);
 };
-
-export const vote = (optionId) => {
-  return fetch(`/poll/rest/polls/vote/${optionId}`, {
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    credentials: 'include',
-    method: 'POST',
-  }).then(resp => {
-    if (!resp || !resp.ok) {
-      throw new Error('Response code indicates a server error', resp);
-    } else {
-      return resp.json();
-    }
-  });
-};

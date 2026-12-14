@@ -25,7 +25,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -47,7 +46,6 @@ import org.exoplatform.services.security.Identity;
 import io.meeds.poll.model.Poll;
 import io.meeds.poll.model.PollOption;
 import io.meeds.poll.model.PollView;
-import io.meeds.poll.model.PollVote;
 import io.meeds.poll.model.PollVoteConflictException;
 import io.meeds.poll.rest.model.PollRestEntity;
 import io.meeds.poll.rest.model.PollVoteRestEntity;
@@ -187,40 +185,6 @@ public class PollRest  {
     } catch (IllegalArgumentException e) {
       LOG.debug("User '{}' sends an invalid vote in poll {}: {}", currentIdentity.getUserId(), pollId, e.getMessage());
       return ResponseEntity.badRequest().cacheControl(NO_STORE).body(e.getMessage());
-    }
-  }
-
-  @PostMapping(path = "/vote/{optionId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-  @Secured("users")
-  @Operation(summary = "Vote in a poll", method = "POST", description = "Vote in a poll")
-  @ApiResponses(value = { @ApiResponse(responseCode = "400", description = "Invalid query input"),
-                          @ApiResponse(responseCode = "404", description = "Poll option not found"),
-                          @ApiResponse(responseCode = "401", description = "Unauthorized operation"),
-                          @ApiResponse(responseCode = "500", description = "Internal server error"), })
-  public ResponseEntity<PollVote> vote(
-                                       @Parameter(description = "Poll option id", required = true)
-                                       @PathVariable("optionId")
-                                       String optionId) {
-    Identity currentIdentity = ConversationState.getCurrent().getIdentity();
-    try {
-      PollOption pollOption = pollService.getPollOptionById(Long.parseLong(optionId), currentIdentity);
-      if (pollOption == null) {
-        return ResponseEntity.notFound().build();
-      }
-      Poll poll = pollService.getPollById(pollOption.getPollId(), currentIdentity);
-      if (poll == null) {
-        return ResponseEntity.notFound().build();
-      } else if (pollService.didVote(currentIdentity, pollOption.getPollId())) {
-        return ResponseEntity.of(ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN,
-                                                                  "User did already vote an option in this poll"))
-                             .build();
-      } else {
-        PollVote pollVote = pollService.vote(optionId, String.valueOf(poll.getSpaceId()), currentIdentity);
-        return ResponseEntity.ok(pollVote);
-      }
-    } catch (IllegalAccessException e) {
-      LOG.warn("User '{}' attempts to vote in a non authorized poll option with id {}", currentIdentity.getUserId(), optionId, e);
-      return ResponseEntity.status(HTTPStatus.UNAUTHORIZED).build();
     }
   }
 
