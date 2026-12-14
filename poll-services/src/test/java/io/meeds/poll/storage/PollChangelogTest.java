@@ -50,11 +50,11 @@ class PollChangelogTest {
   /** The changesets that were there before the eXIP: 1.0.0-0 to 1.0.0-6. */
   private static final int    CHANGESETS_BEFORE  = 6;
 
-  /** The changesets of the eXIP up to here: VOTES_VISIBLE, DURATION_TYPE. */
-  private static final int    EXIP_CHANGESETS    = 2;
+  /** The changesets of the eXIP: VOTES_VISIBLE, MULTIPLE_ANSWERS, DURATION_TYPE. */
+  private static final int    EXIP_CHANGESETS    = 3;
 
   private static final String NEW_COLUMNS_FILTER =
-                                                 "TABLE_NAME = 'POLL' AND COLUMN_NAME IN ('VOTES_VISIBLE', 'DURATION_TYPE')";
+                                                 "TABLE_NAME = 'POLL' AND COLUMN_NAME IN ('VOTES_VISIBLE', 'MULTIPLE_ANSWERS', 'DURATION_TYPE')";
 
   @Test
   void aPollCreatedBeforeTheExipTakesTheDefaultsAndTheChangesetsRollBack() throws Exception {
@@ -69,11 +69,13 @@ class PollChangelogTest {
 
       update(database, EXIP_CHANGESETS);
 
-      // The existing poll is anonymous, with no duration type (R-U1)
+      // The existing poll is anonymous and single choice, with no duration type (R-U1)
       try (Statement statement = connection.createStatement();
-          ResultSet poll = statement.executeQuery("SELECT VOTES_VISIBLE, DURATION_TYPE FROM POLL")) {
+          ResultSet poll = statement.executeQuery("SELECT VOTES_VISIBLE, MULTIPLE_ANSWERS, DURATION_TYPE FROM POLL")) {
         poll.next();
         assertFalse(poll.getBoolean("VOTES_VISIBLE"));
+        assertFalse(poll.wasNull());
+        assertFalse(poll.getBoolean("MULTIPLE_ANSWERS"));
         assertFalse(poll.wasNull());
         assertNull(poll.getString("DURATION_TYPE"));
       }

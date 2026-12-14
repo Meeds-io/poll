@@ -28,6 +28,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.spy;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 
@@ -168,6 +169,41 @@ public class PollServiceUpdateVoteTest extends BasePollTest { // NOSONAR
   }
 
   @Test
+  public void anEmptySelectionWithoutAVoteChangesNothing() throws Exception {
+    Poll poll = createPoll(true, 2);
+
+    pollService.updateVote(poll.getId(), List.of(), voter);
+
+    // No vote before, none after: no points earned, no vote removed
+    assertEquals(List.of(), EVENTS);
+    assertEquals(0, pollVoteDAO.count());
+  }
+
+  @Test
+  public void aChangeTouchesOnlyTheVotesOfTheVoterOnThePoll() throws Exception {
+    Poll poll = createPoll(false, 2);
+    Poll otherPoll = createPoll(false, 2);
+    List<Long> options = optionIds(poll);
+    Identity otherVoter = new Identity(TESTUSER_1);
+    pollService.updateVote(poll.getId(), List.of(options.get(0)), otherVoter);
+    pollService.updateVote(poll.getId(), List.of(options.get(0)), voter);
+    pollService.updateVote(otherPoll.getId(), List.of(optionIds(otherPoll).get(0)), voter);
+
+    pollService.updateVote(poll.getId(), List.of(options.get(1)), voter);
+
+    // The other voter keeps the option the voter left, and the voter keeps their vote on the other poll
+    assertEquals(List.of(options.get(1)), selection(poll));
+    assertEquals(List.of(options.get(0)),
+                 pollService.getPollView(poll.getId(), otherVoter)
+                            .getOptions()
+                            .stream()
+                            .filter(PollOptionView::getVoted)
+                            .map(PollOptionView::getId)
+                            .toList());
+    assertEquals(List.of(optionIds(otherPoll).get(0)), selection(otherPoll));
+  }
+
+  @Test
   public void theSameSelectionChangesNothing() throws Exception {
     Poll poll = createPoll(false, 2);
     List<Long> options = optionIds(poll);
@@ -222,6 +258,10 @@ public class PollServiceUpdateVoteTest extends BasePollTest { // NOSONAR
     assertEquals(0, pollVoteDAO.count());
     // No selection at all is refused the same way: an empty list removes the vote
     e = assertThrows(IllegalArgumentException.class, () -> pollService.updateVote(poll.getId(), null, voter));
+    assertEquals("poll.options.unknown", e.getMessage());
+    // A missing option in the list too, before it could fail on the copy of the selection
+    List<Long> withAMissingOption = Arrays.asList(optionIds(poll).get(0), null);
+    e = assertThrows(IllegalArgumentException.class, () -> pollService.updateVote(poll.getId(), withAMissingOption, voter));
     assertEquals("poll.options.unknown", e.getMessage());
   }
 
