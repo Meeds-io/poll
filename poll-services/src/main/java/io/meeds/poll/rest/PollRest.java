@@ -162,14 +162,19 @@ public class PollRest  {
   public ResponseEntity<?> updateVote(
                                       @Parameter(description = "Poll id", required = true)
                                       @PathVariable("id")
-                                      long pollId,
+                                      String pollId,
                                       @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "The options the user now selects",
                                                                                             required = true)
-                                      @RequestBody
+                                      // Not required for Spring: a missing body is refused below, with no-store as any other answer
+                                      @RequestBody(required = false)
                                       PollVoteRestEntity vote) {
     Identity currentIdentity = ConversationState.getCurrent().getIdentity();
+    // Parsed here rather than by Spring, whose 400 would carry no Cache-Control
+    if (!StringUtils.isNumeric(pollId)) {
+      return ResponseEntity.badRequest().cacheControl(NO_STORE).build();
+    }
     try {
-      PollView pollView = pollService.updateVote(pollId, vote == null ? null : vote.getOptionIds(), currentIdentity);
+      PollView pollView = pollService.updateVote(Long.parseLong(pollId), vote == null ? null : vote.getOptionIds(), currentIdentity);
       return ResponseEntity.ok().cacheControl(NO_STORE).body(RestEntityBuilder.fromPollView(pollView));
     } catch (ObjectNotFoundException e) {
       LOG.debug("User '{}' attempts to vote in a poll with id {} that is absent or that they cannot view",

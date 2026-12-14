@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -166,7 +167,7 @@ class PollRestTest {
   void updateVoteAnswersThePollAsTheVoterNowSeesItWithNoStore() throws Exception {
     when(pollService.updateVote(POLL_ID, List.of(7L, 8L), viewer)).thenReturn(pollView());
 
-    ResponseEntity<?> response = pollRest.updateVote(POLL_ID, new PollVoteRestEntity(List.of(7L, 8L)));
+    ResponseEntity<?> response = pollRest.updateVote(String.valueOf(POLL_ID), new PollVoteRestEntity(List.of(7L, 8L)));
 
     assertEquals(200, response.getStatusCode().value());
     assertNoStore(response);
@@ -181,17 +182,24 @@ class PollRestTest {
                                                               .thenThrow(new IllegalArgumentException("poll.vote.single"))
                                                               .thenThrow(new PollVoteConflictException(null));
 
-    assertRefusal(pollRest.updateVote(POLL_ID, vote), 404, null);
-    assertRefusal(pollRest.updateVote(POLL_ID, vote), 403, null);
-    assertRefusal(pollRest.updateVote(POLL_ID, vote), 400, "poll.vote.single");
-    assertRefusal(pollRest.updateVote(POLL_ID, vote), 409, "poll.vote.conflict");
+    assertRefusal(pollRest.updateVote(String.valueOf(POLL_ID), vote), 404, null);
+    assertRefusal(pollRest.updateVote(String.valueOf(POLL_ID), vote), 403, null);
+    assertRefusal(pollRest.updateVote(String.valueOf(POLL_ID), vote), 400, "poll.vote.single");
+    assertRefusal(pollRest.updateVote(String.valueOf(POLL_ID), vote), 409, "poll.vote.conflict");
   }
 
   @Test
   void updateVoteWithNoBodyLeavesTheRefusalToTheService() throws Exception {
     when(pollService.updateVote(POLL_ID, null, viewer)).thenThrow(new IllegalArgumentException("poll.options.unknown"));
 
-    assertRefusal(pollRest.updateVote(POLL_ID, null), 400, "poll.options.unknown");
+    assertRefusal(pollRest.updateVote(String.valueOf(POLL_ID), null), 400, "poll.options.unknown");
+  }
+
+  @Test
+  void updateVoteWithANonNumericIdAnswers400WithNoStore() throws Exception {
+    assertRefusal(pollRest.updateVote("abc", new PollVoteRestEntity(List.of(7L))), 400, null);
+    assertRefusal(pollRest.updateVote(" ", new PollVoteRestEntity(List.of(7L))), 400, null);
+    verify(pollService, never()).updateVote(anyLong(), any(), any());
   }
 
   private static void assertRefusal(ResponseEntity<?> response, int status, String code) {
