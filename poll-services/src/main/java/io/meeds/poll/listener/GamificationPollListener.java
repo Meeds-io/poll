@@ -46,7 +46,7 @@ public class GamificationPollListener extends Listener<String, Poll> {
 
   private static final Log      LOG             = ExoLogger.getLogger(GamificationPollListener.class);
 
-  private static final String[] LISTENER_EVENTS = { "meeds.poll.createPoll", "meeds.poll.votePoll" };
+  private static final String[] LISTENER_EVENTS = { "meeds.poll.createPoll", "meeds.poll.votePoll", REMOVE_VOTE };
 
   @Autowired
   private IdentityManager       identityManager;
@@ -68,19 +68,50 @@ public class GamificationPollListener extends Listener<String, Poll> {
     String creatorIdentityId = String.valueOf(poll.getCreatorId());
     String eventDetails = "{spaceId: " + poll.getSpaceId() + ", activityId: " + activityId + "}";
     if (event.getEventName().equals(CREATE_POLL)) {
-      createRealizations(CREATE_POLL_OPERATION_NAME, activityId, creatorIdentityId, creatorIdentityId, eventDetails);
+      broadcastRealizations(GAMIFICATION_GENERIC_EVENT_NAME,
+                            CREATE_POLL_OPERATION_NAME,
+                            activityId,
+                            creatorIdentityId,
+                            creatorIdentityId,
+                            eventDetails);
     } else if (event.getEventName().equals(VOTE_POLL)) {
       Identity identity = identityManager.getOrCreateUserIdentity(event.getSource());
-      createRealizations(VOTE_POLL_OPERATION_NAME, activityId, identity.getId(), creatorIdentityId, eventDetails);
-      createRealizations(RECEIVE_POLL_VOTE_OPERATION_NAME, activityId, creatorIdentityId, identity.getId(), eventDetails);
+      broadcastRealizations(GAMIFICATION_GENERIC_EVENT_NAME,
+                            VOTE_POLL_OPERATION_NAME,
+                            activityId,
+                            identity.getId(),
+                            creatorIdentityId,
+                            eventDetails);
+      broadcastRealizations(GAMIFICATION_GENERIC_EVENT_NAME,
+                            RECEIVE_POLL_VOTE_OPERATION_NAME,
+                            activityId,
+                            creatorIdentityId,
+                            identity.getId(),
+                            eventDetails);
+    } else if (event.getEventName().equals(REMOVE_VOTE)) {
+      // The points of the vote are taken back, as they were earned: the voter's and the creator's
+      Identity identity = identityManager.getOrCreateUserIdentity(event.getSource());
+      broadcastRealizations(GAMIFICATION_CANCEL_EVENT_NAME,
+                            VOTE_POLL_OPERATION_NAME,
+                            activityId,
+                            identity.getId(),
+                            creatorIdentityId,
+                            eventDetails);
+      broadcastRealizations(GAMIFICATION_CANCEL_EVENT_NAME,
+                            RECEIVE_POLL_VOTE_OPERATION_NAME,
+                            activityId,
+                            creatorIdentityId,
+                            identity.getId(),
+                            eventDetails);
     }
   }
 
-  private void createRealizations(String gamificationEventName,
-                                  String activityId,
-                                  String earnerUsername,
-                                  String receiverUsername,
-                                  String eventDetails) {
+  private void broadcastRealizations(String broadcastEventName,
+                                     String gamificationEventName,
+                                     String activityId,
+                                     String earnerUsername,
+                                     String receiverUsername,
+                                     String eventDetails) {
     Map<String, String> gam = new HashMap<>();
     try {
       gam.put(GAMIFICATION_TRIGGER_NAME, gamificationEventName);
@@ -91,7 +122,7 @@ public class GamificationPollListener extends Listener<String, Poll> {
       gam.put(GAMIFICATION_RECEIVER_TYPE, OrganizationIdentityProvider.NAME);
       gam.put(GAMIFICATION_RECEIVER_ID, receiverUsername);
       gam.put(GAMIFICATION_EVENT_DETAILS, eventDetails);
-      listenerService.broadcast(GAMIFICATION_GENERIC_EVENT_NAME, gam, null);
+      listenerService.broadcast(broadcastEventName, gam, null);
     } catch (Exception e) {
       LOG.warn("Error while broadcasting gamification event: {}", gam, e);
     }
