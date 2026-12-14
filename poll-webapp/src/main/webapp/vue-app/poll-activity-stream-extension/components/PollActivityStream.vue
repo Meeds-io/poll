@@ -28,6 +28,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
         :show-results="showResults"
         :final-results="finalResults"
         :is-space-member="isSpaceMember"
+        :scheduled="scheduled"
         :is-poll-creator="isPollCreator"
         @submit-vote="submitVote" />
     </v-card>
@@ -79,6 +80,9 @@ export default {
     },
     finalResults() {
       return this.poll && this.poll.endDateTime < new Date().getTime();
+    },
+    scheduled() {
+      return !!this.activity?.publicationStartTime;
     },
     isSpaceMember() {
       return this.activity && this.activity.activityStream && this.activity.activityStream.space && this.activity.activityStream.space.isMember;
