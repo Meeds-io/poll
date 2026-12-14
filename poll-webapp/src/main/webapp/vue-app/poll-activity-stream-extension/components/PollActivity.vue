@@ -197,12 +197,11 @@ export default {
       default: false,
     },
   },
-  data() {
-    return {
-      visibleResults: JSON.parse(this.showResults),
-    };
-  },
   computed: {
+    // Follows the poll: a vote shows the results, removing it hides them again, with no reload
+    visibleResults() {
+      return !!this.showResults;
+    },
     answers() {
       return this.poll && this.poll.options;
     },
