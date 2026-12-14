@@ -51,8 +51,8 @@ export default {
   data: () => ({
     poll: null,
     loading: false,
-    // The options the server has for the voter, as of its last answer
-    storedSelection: [],
+    // The poll as the server last answered, kept apart from the card, which shows the click before the answer
+    storedPoll: null,
     // The selection of the last click while a request is on its way: sent when that request returns
     queuedSelection: null,
     sending: false,
@@ -102,7 +102,7 @@ export default {
       this.$pollService.getPollById(this.pollId)
         .then(poll => {
           this.poll = poll;
-          this.storedSelection = this.selectedIds(poll);
+          this.storedPoll = this.copyOf(poll);
           if (!this.poll) {
             this.$root.$emit('activity-extension-abort', this.activityId);
           }
@@ -110,6 +110,9 @@ export default {
         })
         .catch(() => this.$root.$emit('activity-extension-abort', this.activityId))
         .finally(() => this.loading = false);
+    },
+    copyOf(poll) {
+      return poll && JSON.parse(JSON.stringify(poll));
     },
     selectedIds(poll) {
       return poll?.options?.filter(option => option.voted).map(option => option.id) || [];
@@ -144,18 +147,19 @@ export default {
               // Crossed another request of the voter: once more, the server then holds the other one
               return this.sendVotes(selection, true);
             }
-            this.restoreStoredSelection(error);
+            // Free before anything else, so that a failure of the restoration cannot leave the clicks unsent
             this.sending = false;
+            this.restoreStoredPoll(error);
           });
     },
     sendNextVote(poll) {
       if (poll) {
-        this.storedSelection = this.selectedIds(poll);
+        this.storedPoll = this.copyOf(poll);
       }
       const selection = this.queuedSelection;
       this.queuedSelection = null;
       if (selection) {
-        // This answer is superseded: it only updated the stored selection
+        // This answer is superseded: it only updated the stored poll
         return this.sendVotes(selection);
       }
       if (poll) {
@@ -164,12 +168,12 @@ export default {
       }
       this.sending = false;
     },
-    restoreStoredSelection(error) {
+    restoreStoredPoll(error) {
       const errorLabel = `poll.error.${error?.code}`;
       const message = error?.code && this.$te(errorLabel) ? this.$t(errorLabel) : this.$t('activity.poll.errorSubmittingVote');
       this.$root.$emit('alert-message', message, 'error');
-      // Back to the selection the server has, without reloading the poll
-      this.poll.options.forEach(option => option.voted = this.storedSelection.includes(option.id));
+      // Back to the poll the server has, its counts included, without asking for it again
+      this.poll = this.copyOf(this.storedPoll);
     }
   }
 };
