@@ -102,11 +102,12 @@ export default {
         .finally(() => this.loading = false);
     },
     submitVote(optionId) {
-      // The whole new selection: the clicked option on a single choice poll, toggled on a multiple answers one
+      // The whole new selection: the clicked option is toggled. On a single choice poll it replaces the vote,
+      // or removes it when it is the selected one; an empty selection removes the vote
       const selected = this.poll.options.filter(option => option.voted).map(option => option.id);
-      let selection = [optionId];
-      if (this.poll.multipleAnswers) {
-        selection = selected.includes(optionId) ? selected.filter(id => id !== optionId) : [...selected, optionId];
+      let selection = this.poll.multipleAnswers ? [...selected, optionId] : [optionId];
+      if (selected.includes(optionId)) {
+        selection = selected.filter(id => id !== optionId);
       }
       // Shown at once, then replaced by the poll as the server now has it
       this.poll.options.forEach(option => option.voted = selection.includes(option.id));
