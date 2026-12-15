@@ -193,7 +193,7 @@ public class PollServiceImpl implements PollService {
                                                      currentIdentity.getUserId(),
                                                      pollId));
     }
-    if (!poll.getEndDate().after(new Date())) {
+    if (isEnded(poll, new Date())) {
       throw new IllegalArgumentException("poll.closed");
     }
     // Read before the transaction, never inside it: a stale read can only refuse, as a published post is never scheduled again.
@@ -448,6 +448,28 @@ public class PollServiceImpl implements PollService {
                                               new Date(postedTime),
                                               new Date(postedTime + durationMillis),
                                               expectedEndDate);
+  }
+
+  @Override
+  public boolean canManagePoll(Poll poll, org.exoplatform.services.security.Identity currentIdentity) {
+    String userId = currentIdentity.getUserId();
+    // The space is the one of the poll: a manager of another space manages nothing here
+    Space pollSpace = spaceService.getSpaceById(String.valueOf(poll.getSpaceId()));
+    return PollUtils.getUserIdentityId(identityManager, userId) == poll.getCreatorId()
+        || spaceService.canManageSpace(pollSpace, userId);
+  }
+
+  @Override
+  public boolean canSeeResults(Poll poll, org.exoplatform.services.security.Identity currentIdentity) {
+    return isEnded(poll, new Date())
+        || !pollStorage.getVotedOptionIds(poll.getId(), PollUtils.getUserIdentityId(identityManager, currentIdentity.getUserId()))
+                       .isEmpty()
+        || canManagePoll(poll, currentIdentity);
+  }
+
+  /** A poll has ended once its end date is reached: the same test as the closed state of a poll. */
+  private boolean isEnded(Poll poll, Date now) {
+    return !poll.getEndDate().after(now);
   }
 
   private boolean canViewPoll(Space space, org.exoplatform.services.security.Identity currentIdentity) {
