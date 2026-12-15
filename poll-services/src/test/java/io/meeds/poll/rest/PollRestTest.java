@@ -160,6 +160,8 @@ class PollRestTest {
     ResponseEntity<?> response = pollRest.createPoll(SPACE_ID, pollRequest());
 
     assertEquals(200, response.getStatusCode().value());
+    // The creator reads the results in this answer: no shared cache may keep it
+    assertNoStore(response);
     assertEquals(POLL_ID, ((PollRestEntity) response.getBody()).getId());
   }
 
@@ -218,7 +220,13 @@ class PollRestTest {
   }
 
   private static PollView pollView() {
-    return new PollView(POLL_ID, "Lunch?", new Date(11508484583260L), "creator", false, false, false, List.of());
+    PollView pollView = new PollView();
+    pollView.setId(POLL_ID);
+    pollView.setQuestion("Lunch?");
+    pollView.setEndDate(new Date(11508484583260L));
+    pollView.setCreator("creator");
+    pollView.setOptions(List.of());
+    return pollView;
   }
 
   private static PollRestEntity pollRequest() {
