@@ -36,7 +36,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
           :aria-checked="finalResults ? null : String(!!answer.voted)"
           :aria-disabled="finalResults || isSpaceMember ? null : 'true'"
           :aria-labelledby="finalResults ? null : `poll-${poll.id}-answer-${index}`"
-          :aria-describedby="!finalResults && visibleResults && answer.percent ? `poll-${poll.id}-percent-${index}` : null"
+          :aria-describedby="!finalResults && (visibleResults || isPollCreator) && answer.percent ? `poll-${poll.id}-percent-${index}` : null"
           :class="{ voteAnswer: true, 'poll-option-control': !finalResults, [answer.class]: (answer.class) }"
           @click="!finalResults && handleVote(answer)"
           @keydown.enter.space.prevent="!finalResults && !$event.repeat && handleVote(answer)">
@@ -128,6 +128,14 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
               rounded>
               <template>
                 <div class="flex d-flex">
+                  <!-- Several answers were allowed: the checkbox stays in front of the result, not clickable -->
+                  <v-icon
+                    v-if="poll.multipleAnswers"
+                    size="14"
+                    class="poll-option-icon me-2 my-auto"
+                    aria-hidden="true">
+                    {{ controlIcon(answer) }}
+                  </v-icon>
                   <span
                     v-if="answer.percent"
                     class="vote-percent"
