@@ -29,14 +29,14 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
         class="answer-content">
         <!-- An open poll: each option is a radio button (single choice) or a checkbox (multiple answers) -->
         <div
-          v-for="(answer, index) in answersPercent"
+          v-for="(answer, index) in answers"
           :key="index"
           :role="poll.closed ? null : controlRole"
           :tabindex="poll.closed ? null : 0"
           :aria-checked="poll.closed ? null : String(!!answer.voted)"
           :aria-disabled="poll.closed || canVote ? null : 'true'"
           :aria-labelledby="poll.closed ? null : `poll-${poll.id}-answer-${index}`"
-          :aria-describedby="!poll.closed && poll.resultsVisible && answer.percent ? `poll-${poll.id}-percent-${index}` : null"
+          :aria-describedby="!poll.closed && poll.resultsVisible ? `poll-${poll.id}-count-${index}` : null"
           :class="{ voteAnswer: true, 'poll-option-control': !poll.closed, [answer.class]: (answer.class) }"
           @click="!poll.closed && handleVote(answer)"
           @keydown.enter.space.prevent="!poll.closed && !$event.repeat && handleVote(answer)">
@@ -58,7 +58,6 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
             </div>
             <div v-else>
               <v-progress-linear
-                :value="answer.percent"
                 color="transparent"
                 height="20"
                 :class="{ 'answer-cant-vote': !canVote, 'answer': true, selected: answer.voted }"
@@ -71,15 +70,14 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                       {{ controlIcon(answer) }}
                     </v-icon>
                     <span
-                      v-if="answer.percent"
-                      :id="`poll-${poll.id}-percent-${index}`"
-                      class="vote-percent"
-                      v-text="answer.percent"></span>
-                    <span
                       :id="`poll-${poll.id}-answer-${index}`"
                       class="vote-content text-truncate"
                       :title="answer.description"
                       v-sanitized-html="answer.description"></span>
+                    <span
+                      :id="`poll-${poll.id}-count-${index}`"
+                      class="vote-count ms-auto ps-3"
+                      v-text="answer.votes"></span>
                   </div>
                 </template>
               </v-progress-linear>
@@ -87,12 +85,11 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
             <span
               :class="`voteBackground voteBackgroundPollCreator  ${!isSpaceMember && 'poll-creator-non-member'}`"
               :title="!isSpaceMember && $t('activity.poll.not.space.member')"
-              :style="{ width: poll.resultsVisible ? fixWidth(answer.percent) : '0%'}"></span>
+              :style="{ width: poll.resultsVisible ? gaugeWidth(answer) : '0%'}"></span>
           </template>
 
           <template v-else>
             <v-progress-linear
-              :value="answer.percent"
               color="transparent"
               height="20"
               class="answer final"
@@ -108,17 +105,16 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                     {{ controlIcon(answer) }}
                   </v-icon>
                   <span
-                    v-if="answer.percent"
-                    class="vote-percent"
-                    v-text="answer.percent"></span>
-                  <span
-                    :class="mostVotes === answer.votes ? 'vote-content-winning text-truncate':'vote-content text-truncate' "
+                    :class="isMostVoted(answer) ? 'vote-content-winning text-truncate':'vote-content text-truncate' "
                     :title="answer.description"
                     v-sanitized-html="answer.description"></span>
+                  <span
+                    class="vote-count ms-auto ps-3"
+                    v-text="answer.votes"></span>
                 </div>
               </template>
             </v-progress-linear>
-            <span :class="{ voteBackground: true, selected: mostVotes === answer.votes }" :style="{ width: answer.percent }"></span>
+            <span :class="{ voteBackground: true, selected: isMostVoted(answer) }" :style="{ width: gaugeWidth(answer) }"></span>
           </template>
         </div>
       </div>
@@ -186,15 +182,6 @@ export default {
     canVote() {
       return this.isSpaceMember && !this.scheduled && !this.poll.closed;
     },
-    totalVotes() {
-      let totalVotes = 0;
-      this.answers.filter(answer => {
-        if (!isNaN(answer.votes) && answer.votes > 0) {
-          totalVotes += parseInt(answer.votes);
-        }
-      });
-      return totalVotes;
-    },
     controlRole() {
       return this.poll.multipleAnswers ? 'checkbox' : 'radio';
     },
@@ -213,7 +200,7 @@ export default {
       return this.showTotalVotes && this.poll.resultsVisible;
     },
     totalVotesFormatted(){
-      return this.totalVotes === 1 ? this.$t('activity.poll.single.vote.label',{0: this.totalVotes}) : this.$t('activity.poll.many.votes.label',{0: this.totalVotes});
+      return this.$t(this.poll.totalVoters === 1 ? 'activity.poll.single.voter.label' : 'activity.poll.many.voters.label', {0: this.poll.totalVoters});
     },
     mostVotes() {
       let max = 0;
@@ -224,31 +211,18 @@ export default {
       });
       return max;
     },
-    answersPercent() {
-      if (this.totalVotes === 0) {
-        return this.answers.map(answer => {
-          answer.percent = '0%';
-          return answer;
-        });
-      }
-      return this.answers.filter(answer => {
-        if (!isNaN(answer.votes) && answer.votes > 0) {
-          answer.percent = `${Math.round( (parseInt(answer.votes)/this.totalVotes ) * 100)}%`;
-        }
-        else {
-          answer.percent = '0%';
-        }
-        return answer;
-      });
-    },
     isMobile() {
       return this.$vuetify.breakpoint.name === 'xs' || this.$vuetify.breakpoint.name === 'sm';
     },
   },
   methods: {
-    fixWidth(percent) {
-      // Never below 0: a negative width is ignored by the browser, which then keeps the previous one
-      return `${Math.max(0, parseFloat(percent.substring(0, percent.length-1)) - (this.isMobile ? 1 : 0.5))}%`;
+    // Nothing is highlighted while nobody has voted: 0 is not a winning count
+    isMostVoted(answer) {
+      return this.mostVotes > 0 && this.mostVotes === answer.votes;
+    },
+    // The share of the voters who chose the option: with several answers, several gauges can be long at once
+    gaugeWidth(answer) {
+      return this.poll.totalVoters > 0 ? `${Math.min(100, answer.votes / this.poll.totalVoters * 100)}%` : '0%';
     },
     controlIcon(answer) {
       if (this.poll.multipleAnswers) {

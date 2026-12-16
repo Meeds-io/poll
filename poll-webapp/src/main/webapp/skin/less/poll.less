@@ -120,11 +120,7 @@
           z-index: 1;
           font-weight: bold;
         }
-        .vote-percent {
-          font-weight: bold;
-          min-width: 51px;
-          display: inline-block;
-          margin:0 10px;
+        .vote-count {
           position: relative;
           z-index: 1;
         }
@@ -138,6 +134,7 @@
         // The option content is laid over the gauge: this padding keeps the radio or checkbox off the border.
         // Only for the options of an open poll: a finished poll has no control to keep off the border.
         &.poll-option-control .v-progress-linear__content {
+          box-sizing: border-box;
           padding-inline-start: 12px;
         }
         .voteBackground {
