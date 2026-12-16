@@ -174,7 +174,7 @@ public class PollMcpTool implements McpToolPlugin {
     try {
       pollService.vote(String.valueOf(pollOptionId), String.valueOf(poll.getSpaceId()), identity);
     } catch (IllegalAccessException e) {
-      throw new IllegalStateException("You are not allowed to vote in this poll. You must be a member of the poll's space.");
+      throw new IllegalStateException("You are not allowed to vote in this poll. You must be a member of the poll's space, and its post must be published.");
     }
     return buildResult(poll, identity);
   }

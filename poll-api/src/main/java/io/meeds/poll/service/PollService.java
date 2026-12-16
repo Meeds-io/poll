@@ -118,6 +118,7 @@ public interface PollService {
    * @throws IllegalAccessException when the user is not a member of the space
    *           of the poll
    * @throws IllegalArgumentException {@code poll.closed} when the poll ended,
+   *           {@code poll.notPublished} while its post is still scheduled,
    *           {@code poll.options.unknown} for a missing selection, a missing
    *           option or an option of another poll,
    *           {@code poll.vote.single} for several options on a single choice
