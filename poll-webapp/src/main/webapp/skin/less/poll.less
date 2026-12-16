@@ -29,6 +29,15 @@
         padding: 8px 8px;
         box-shadow: none;
       }
+      textarea:focus {
+        // The focus of a field is its own 2 px black border, as in the other fields of the platform
+        border-color: #000;
+        box-shadow: inset 0 0 0 1px #000;
+      }
+      &.v-input--is-focused > .v-input__control > .v-input__slot {
+        // No square outline of the platform around this rounded border
+        outline: none;
+      }
     }
     .poll-option-field:not(.error--text) {
       // An option is one line, as in the mockup: no room kept under it for the counter, which
