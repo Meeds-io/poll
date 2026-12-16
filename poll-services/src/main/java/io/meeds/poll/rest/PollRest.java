@@ -25,12 +25,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -46,8 +46,9 @@ import org.exoplatform.services.security.Identity;
 import io.meeds.poll.model.Poll;
 import io.meeds.poll.model.PollOption;
 import io.meeds.poll.model.PollView;
-import io.meeds.poll.model.PollVote;
+import io.meeds.poll.model.PollVoteConflictException;
 import io.meeds.poll.rest.model.PollRestEntity;
+import io.meeds.poll.rest.model.PollVoteRestEntity;
 import io.meeds.poll.service.PollService;
 import io.meeds.poll.utils.RestEntityBuilder;
 
@@ -148,37 +149,49 @@ public class PollRest  {
     }
   }
 
-  @PostMapping(path = "/vote/{optionId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+  @PutMapping(path = "{id}/vote", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
   @Secured("users")
-  @Operation(summary = "Vote in a poll", method = "POST", description = "Vote in a poll")
-  @ApiResponses(value = { @ApiResponse(responseCode = "400", description = "Invalid query input"),
-                          @ApiResponse(responseCode = "404", description = "Poll option not found"),
-                          @ApiResponse(responseCode = "401", description = "Unauthorized operation"),
+  @Operation(summary = "Vote in a poll", method = "PUT",
+             description = "This replaces the whole selection of the authenticated user on the poll: no option removes the vote.")
+  @ApiResponses(value = { @ApiResponse(responseCode = "200", description = "The poll as the voter now sees it"),
+                          @ApiResponse(responseCode = "400",
+                                       description = "A poll id that is not a number, or poll.closed, poll.options.unknown, poll.vote.single"),
+                          @ApiResponse(responseCode = "403", description = "Not a member of the space of the poll"),
+                          @ApiResponse(responseCode = "404", description = "Poll not found or not viewable by the user"),
+                          @ApiResponse(responseCode = "409", description = "poll.vote.conflict: the same vote was sent twice at once"),
                           @ApiResponse(responseCode = "500", description = "Internal server error"), })
-  public ResponseEntity<PollVote> vote(
-                                       @Parameter(description = "Poll option id", required = true)
-                                       @PathVariable("optionId")
-                                       String optionId) {
+  public ResponseEntity<?> updateVote(
+                                      @Parameter(description = "Poll id", required = true)
+                                      @PathVariable("id")
+                                      String pollId,
+                                      @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "The options the user now selects",
+                                                                                            required = true)
+                                      // Not required for Spring: a missing body is refused below, with no-store as any other answer
+                                      @RequestBody(required = false)
+                                      PollVoteRestEntity vote) {
     Identity currentIdentity = ConversationState.getCurrent().getIdentity();
+    // Parsed here rather than by Spring, whose 400 would carry no Cache-Control
     try {
-      PollOption pollOption = pollService.getPollOptionById(Long.parseLong(optionId), currentIdentity);
-      if (pollOption == null) {
-        return ResponseEntity.notFound().build();
-      }
-      Poll poll = pollService.getPollById(pollOption.getPollId(), currentIdentity);
-      if (poll == null) {
-        return ResponseEntity.notFound().build();
-      } else if (pollService.didVote(currentIdentity, pollOption.getPollId())) {
-        return ResponseEntity.of(ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN,
-                                                                  "User did already vote an option in this poll"))
-                             .build();
-      } else {
-        PollVote pollVote = pollService.vote(optionId, String.valueOf(poll.getSpaceId()), currentIdentity);
-        return ResponseEntity.ok(pollVote);
-      }
+      PollView pollView = pollService.updateVote(Long.parseLong(pollId), vote == null ? null : vote.getOptionIds(), currentIdentity);
+      return ResponseEntity.ok().cacheControl(NO_STORE).body(RestEntityBuilder.fromPollView(pollView));
+    } catch (ObjectNotFoundException e) {
+      LOG.debug("User '{}' attempts to vote in a poll with id {} that is absent or that they cannot view",
+                currentIdentity.getUserId(),
+                pollId);
+      return ResponseEntity.notFound().cacheControl(NO_STORE).build();
     } catch (IllegalAccessException e) {
-      LOG.warn("User '{}' attempts to vote in a non authorized poll option with id {}", currentIdentity.getUserId(), optionId, e);
-      return ResponseEntity.status(HTTPStatus.UNAUTHORIZED).build();
+      LOG.debug("User '{}' attempts to vote in poll {} out of its space", currentIdentity.getUserId(), pollId);
+      return ResponseEntity.status(HttpStatus.FORBIDDEN).cacheControl(NO_STORE).build();
+    } catch (PollVoteConflictException e) {
+      LOG.debug("The vote of user '{}' in poll {} crossed another of their requests", currentIdentity.getUserId(), pollId);
+      return ResponseEntity.status(HttpStatus.CONFLICT).cacheControl(NO_STORE).body(e.getMessage());
+    } catch (NumberFormatException e) {
+      // Before IllegalArgumentException, whose subclass it is: its text is not a code
+      LOG.debug("User '{}' attempts to vote in a poll with the non numeric id '{}'", currentIdentity.getUserId(), pollId);
+      return ResponseEntity.badRequest().cacheControl(NO_STORE).build();
+    } catch (IllegalArgumentException e) {
+      LOG.debug("User '{}' sends an invalid vote in poll {}: {}", currentIdentity.getUserId(), pollId, e.getMessage());
+      return ResponseEntity.badRequest().cacheControl(NO_STORE).body(e.getMessage());
     }
   }
 

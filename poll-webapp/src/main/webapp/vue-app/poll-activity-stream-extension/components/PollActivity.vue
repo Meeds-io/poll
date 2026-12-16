@@ -19,12 +19,27 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 <template>
   <div id="poll-activity">
     <div class="poll-content">
-      <div class="question" v-sanitized-html="poll.question"></div>
-      <div class="answer-content">
+      <div
+        :id="`poll-${poll.id}-question`"
+        class="question"
+        v-sanitized-html="poll.question"></div>
+      <div
+        :role="finalResults ? null : (poll.multipleAnswers ? 'group' : 'radiogroup')"
+        :aria-labelledby="finalResults ? null : `poll-${poll.id}-question`"
+        class="answer-content">
+        <!-- An open poll: each option is a radio button (single choice) or a checkbox (multiple answers) -->
         <div
           v-for="(answer, index) in answersPercent"
           :key="index"
-          :class="{ voteAnswer: true, [answer.class]: (answer.class) }">
+          :role="finalResults ? null : controlRole"
+          :tabindex="finalResults ? null : 0"
+          :aria-checked="finalResults ? null : String(!!answer.voted)"
+          :aria-disabled="finalResults || isSpaceMember ? null : 'true'"
+          :aria-labelledby="finalResults ? null : `poll-${poll.id}-answer-${index}`"
+          :aria-describedby="!finalResults && (visibleResults || isPollCreator) && answer.percent ? `poll-${poll.id}-percent-${index}` : null"
+          :class="{ voteAnswer: true, 'poll-option-control': !finalResults, [answer.class]: (answer.class) }"
+          @click="!finalResults && handleVote(answer)"
+          @keydown.enter.space.prevent="!finalResults && !$event.repeat && handleVote(answer)">
           <template v-if="!finalResults">
             <div v-if="!visibleResults">
               <v-progress-linear
@@ -33,15 +48,21 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                 color="transparent"
                 height="20"
                 :class="{ 'answer-cant-vote': !isSpaceMember, 'answer': true, 'creator-not-voted': true, selected: answer.voted }"
-                @click.prevent="handleVote(answer)"
                 rounded>
                 <template>
                   <div class="flex d-flex">
+                    <v-icon
+                      size="14"
+                      class="poll-option-icon me-2 my-auto">
+                      {{ controlIcon(answer) }}
+                    </v-icon>
                     <span
                       v-if="answer.percent"
+                      :id="`poll-${poll.id}-percent-${index}`"
                       class="vote-percent"
                       v-text="answer.percent"></span>
                     <span
+                      :id="`poll-${poll.id}-answer-${index}`"
                       class="vote-content text-truncate"
                       :title="answer.description"
                       v-sanitized-html="answer.description"></span>
@@ -52,9 +73,14 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                 :style="isPollCreator && 'margin-top: -30px'"
                 :title="!isSpaceMember && $t('activity.poll.not.space.member')"
                 :class="{ 'answer-cant-vote': !isSpaceMember, 'answer-no-vote no-select': true, active: answer.voted }"
-                @click.prevent="handleVote(answer)"
                 v-else>
+                <v-icon
+                  size="14"
+                  class="poll-option-icon me-2">
+                  {{ controlIcon(answer) }}
+                </v-icon>
                 <span
+                  :id="`poll-${poll.id}-answer-${index}`"
                   :class="`vote-content ${isPollCreator && 'vote-content-poll-creator'}`" 
                   v-sanitized-html="answer.description"></span>
               </div>
@@ -68,17 +94,18 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                 rounded>
                 <template>
                   <div class="flex d-flex">
-                    <span
-                      v-if="answer.percent"
-                      class="vote-percent"
-                      v-text="answer.percent"></span>
                     <v-icon
-                      v-if="answer.voted"
-                      size="11"
-                      class="me-3 my-auto text-color">
-                      fa-check
+                      size="14"
+                      class="poll-option-icon me-2 my-auto">
+                      {{ controlIcon(answer) }}
                     </v-icon>
                     <span
+                      v-if="answer.percent"
+                      :id="`poll-${poll.id}-percent-${index}`"
+                      class="vote-percent"
+                      v-text="answer.percent"></span>
+                    <span
+                      :id="`poll-${poll.id}-answer-${index}`"
                       class="vote-content text-truncate"
                       :title="answer.description"
                       v-sanitized-html="answer.description"></span>
@@ -101,6 +128,14 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
               rounded>
               <template>
                 <div class="flex d-flex">
+                  <!-- Several answers were allowed: the checkbox stays in front of the result, not clickable -->
+                  <v-icon
+                    v-if="poll.multipleAnswers"
+                    size="14"
+                    class="poll-option-icon me-2 my-auto"
+                    aria-hidden="true">
+                    {{ controlIcon(answer) }}
+                  </v-icon>
                   <span
                     v-if="answer.percent"
                     class="vote-percent"
@@ -117,7 +152,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
         </div>
       </div>
       <div
-        v-if="totalVotesShown || poll.votesVisible"
+        v-if="totalVotesShown || settings.length"
         :class="isMobile ? 'flex-column' : 'flex-row'"
         class="poll-settings d-flex text-subtitle">
         <span
@@ -126,13 +161,22 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
           v-text="totalVotesFormatted"></span>
         <!-- The settings follow the number of voters, on a second line on mobile -->
         <span
-          v-if="totalVotesShown && poll.votesVisible && !isMobile"
+          v-if="totalVotesShown && settings.length && !isMobile"
           class="mx-1"
           aria-hidden="true">·</span>
-        <span
-          v-if="poll.votesVisible"
-          class="poll-votes-visible"
-          v-text="$t('activity.poll.votesVisible')"></span>
+        <span v-if="settings.length">
+          <template v-for="(setting, index) in settings">
+            <span
+              v-if="index"
+              :key="`separator-${setting.key}`"
+              class="mx-1"
+              aria-hidden="true">·</span>
+            <span
+              :key="setting.key"
+              :class="setting.key"
+              v-text="setting.label"></span>
+          </template>
+        </span>
       </div>
     </div>
   </div>
@@ -170,12 +214,11 @@ export default {
       default: false,
     },
   },
-  data() {
-    return {
-      visibleResults: JSON.parse(this.showResults),
-    };
-  },
   computed: {
+    // Follows the poll: a vote shows the results, removing it hides them again, with no reload
+    visibleResults() {
+      return this.showResults;
+    },
     answers() {
       return this.poll && this.poll.options;
     },
@@ -187,6 +230,20 @@ export default {
         }
       });
       return totalVotes;
+    },
+    controlRole() {
+      return this.poll.multipleAnswers ? 'checkbox' : 'radio';
+    },
+    // The settings shown under the poll, in the order of the design
+    settings() {
+      const settings = [];
+      if (this.poll.multipleAnswers) {
+        settings.push({key: 'poll-multiple-answers-setting', label: this.$t('activity.poll.multipleAnswers')});
+      }
+      if (this.poll.votesVisible) {
+        settings.push({key: 'poll-votes-visible', label: this.$t('activity.poll.votesVisible')});
+      }
+      return settings;
     },
     totalVotesShown() {
       return this.showTotalVotes && (this.visibleResults || this.finalResults || this.isPollCreator);
@@ -226,7 +283,14 @@ export default {
   },
   methods: {
     fixWidth(percent) {
-      return `${parseFloat(percent.substring(0, percent.length-1)) - (this.isMobile ? 1 : 0.5)}%`;
+      // Never below 0: a negative width is ignored by the browser, which then keeps the previous one
+      return `${Math.max(0, parseFloat(percent.substring(0, percent.length-1)) - (this.isMobile ? 1 : 0.5))}%`;
+    },
+    controlIcon(answer) {
+      if (this.poll.multipleAnswers) {
+        return answer.voted ? 'fas fa-check-square' : 'far fa-square';
+      }
+      return answer.voted ? 'fas fa-dot-circle' : 'far fa-circle';
     },
     handleVote(answer) {
       if (this.isSpaceMember) {

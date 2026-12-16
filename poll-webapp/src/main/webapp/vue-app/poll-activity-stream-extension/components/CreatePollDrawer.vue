@@ -136,6 +136,28 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
             </v-list-item>
 
             <v-list-item
+              class="px-0 mt-4"
+              dense>
+              <div class="d-flex align-center flex-grow-1">
+                <label
+                  for="pollMultipleAnswers"
+                  class="d-flex flex-column flex-grow-1 text-start">
+                  <span class="text-body">{{ $t('composer.poll.create.drawer.field.multipleAnswers.label') }}</span>
+                  <span class="text-subtitle">{{ $t('composer.poll.create.drawer.field.multipleAnswers.subtitle') }}</span>
+                </label>
+                <v-switch
+                  id="pollMultipleAnswers"
+                  ref="multipleAnswers"
+                  v-model="poll.multipleAnswers"
+                  @click="syncMultipleAnswersSwitch"
+                  class="poll-multiple-answers mt-0 pt-0 ms-4"
+                  hide-details />
+                <!-- Its right edge lines up with the option fields -->
+                <span class="poll-option-remove-slot ms-2"></span>
+              </div>
+            </v-list-item>
+
+            <v-list-item
               class="px-0"
               dense>
               <label
@@ -267,8 +289,8 @@ export default {
   },
   methods: {
     intializeDrawerFields() {
-      // Created with its keys, so that the duration select and the votes visibility are reactive
-      this.poll = {duration: '1week', votesVisible: false};
+      // Created with its keys, so that the duration select, the votes visibility and the multiple answers switch are reactive
+      this.poll = {duration: '1week', votesVisible: false, multipleAnswers: false};
       this.endDay = null;
       this.options = [
         {
@@ -307,6 +329,16 @@ export default {
     },
     closeDrawer() {
       this.$refs.createPollDrawer.close();
+    },
+    // Vuetify cancels the click on its native checkbox, and the browser puts the old state back once the click is over:
+    // the switch looked on while its checkbox stayed unchecked, so assistive technologies read it as off
+    syncMultipleAnswersSwitch() {
+      setTimeout(() => {
+        const input = this.$refs.multipleAnswers?.$refs?.input;
+        if (input) {
+          input.checked = !!this.poll.multipleAnswers;
+        }
+      });
     },
     addOption() {
       // The id only keys the field in the list: it never leaves the drawer
