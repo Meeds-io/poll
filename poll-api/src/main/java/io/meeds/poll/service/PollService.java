@@ -102,6 +102,33 @@ public interface PollService {
   PollView getPollView(long pollId, Identity currentIdentity) throws ObjectNotFoundException;
 
   /**
+   * Replaces the selection of the user on a poll by the given options, in one
+   * transaction: an empty list removes the vote. {@code meeds.poll.votePoll} is
+   * broadcast when the user goes from no vote to a vote, again after removing
+   * it; {@code meeds.poll.removeVote} when the whole vote is removed; a change
+   * of options broadcasts nothing. Events leave once the selection is
+   * committed.
+   *
+   * @param pollId technical identifier of a {@link Poll}
+   * @param optionIds the options the user now selects, none to remove the vote
+   * @param currentIdentity User identity voting
+   * @return the {@link PollView} of the poll for this user, after the vote
+   * @throws ObjectNotFoundException when the poll doesn't exist or when the
+   *           user is not allowed to view it
+   * @throws IllegalAccessException when the user is not a member of the space
+   *           of the poll
+   * @throws IllegalArgumentException {@code poll.closed} when the poll ended,
+   *           {@code poll.options.unknown} for a missing selection, a missing
+   *           option or an option of another poll,
+   *           {@code poll.vote.single} for several options on a single choice
+   *           poll
+   * @throws io.meeds.poll.model.PollVoteConflictException when another request
+   *           of the user inserted the same vote first
+   */
+  PollView updateVote(long pollId, List<Long> optionIds, Identity currentIdentity) throws ObjectNotFoundException,
+                                                                                    IllegalAccessException;
+
+  /**
    * Retrieves the identifier of the space a poll was posted in. No access
    * check is applied and nothing but the space identifier is returned: this
    * exists for the space scope decision, not to read a poll.
@@ -163,8 +190,8 @@ public interface PollService {
    * @param currentIdentity User identity voting in the {@link Poll}
    * @return created {@link Poll} vote with generated technical identifier
    * @throws IllegalAccessException when the current user is not authorized to vote
-   * @deprecated since 7.3.0, for removal: the vote will move to a method
-   *             that also takes several answers
+   * @deprecated use {@link #updateVote(long, List, Identity)}, which replaces
+   *             the whole selection of the user, since 7.3.0, for removal
    */
   @Deprecated(since = "7.3.0", forRemoval = true)
   PollVote vote(String pollOptionId, String spaceId, Identity currentIdentity) throws IllegalAccessException;
