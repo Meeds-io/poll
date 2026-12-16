@@ -34,7 +34,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
           :role="finalResults ? null : controlRole"
           :tabindex="finalResults ? null : 0"
           :aria-checked="finalResults ? null : String(!!answer.voted)"
-          :aria-disabled="finalResults || isSpaceMember ? null : 'true'"
+          :aria-disabled="finalResults || canVote ? null : 'true'"
           :aria-labelledby="finalResults ? null : `poll-${poll.id}-answer-${index}`"
           :aria-describedby="!finalResults && (visibleResults || isPollCreator) && answer.percent ? `poll-${poll.id}-percent-${index}` : null"
           :class="{ voteAnswer: true, 'poll-option-control': !finalResults, [answer.class]: (answer.class) }"
@@ -47,7 +47,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                 :value="answer.percent"
                 color="transparent"
                 height="20"
-                :class="{ 'answer-cant-vote': !isSpaceMember, 'answer': true, 'creator-not-voted': true, selected: answer.voted }"
+                :class="{ 'answer-cant-vote': !canVote, 'answer': true, 'creator-not-voted': true, selected: answer.voted }"
                 rounded>
                 <template>
                   <div class="flex d-flex">
@@ -72,7 +72,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
               <div
                 :style="isPollCreator && 'margin-top: -30px'"
                 :title="!isSpaceMember && $t('activity.poll.not.space.member')"
-                :class="{ 'answer-cant-vote': !isSpaceMember, 'answer-no-vote no-select': true, active: answer.voted }"
+                :class="{ 'answer-cant-vote': !canVote, 'answer-no-vote no-select': true, active: answer.voted }"
                 v-else>
                 <v-icon
                   size="14"
@@ -209,6 +209,11 @@ export default {
       type: Boolean,
       default: false,
     },
+    // The post of the poll is still scheduled: the options wait for its publication
+    scheduled: {
+      type: Boolean,
+      default: false,
+    },
     isPollCreator: {
       type: Boolean,
       default: false,
@@ -221,6 +226,10 @@ export default {
     },
     answers() {
       return this.poll && this.poll.options;
+    },
+    // A member votes while the poll is open and its post is published
+    canVote() {
+      return this.isSpaceMember && !this.scheduled && !this.poll.closed;
     },
     totalVotes() {
       let totalVotes = 0;
@@ -293,7 +302,7 @@ export default {
       return answer.voted ? 'fas fa-dot-circle' : 'far fa-circle';
     },
     handleVote(answer) {
-      if (this.isSpaceMember) {
+      if (this.canVote) {
         this.$emit('submit-vote', answer.id);
       }
     }

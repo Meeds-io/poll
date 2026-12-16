@@ -23,9 +23,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Date;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,6 +40,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import org.exoplatform.container.ExoContainer;
 import org.exoplatform.services.listener.Event;
+import org.exoplatform.services.listener.ListenerService;
 import org.exoplatform.social.core.identity.model.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 import org.exoplatform.social.core.space.model.Space;
@@ -64,6 +68,9 @@ class AnalyticsPollListenerTest {
 
   @Mock
   private PollService           pollService;
+
+  @Mock
+  private ListenerService       listenerService;
 
   @InjectMocks
   private AnalyticsPollListener listener;
@@ -99,6 +106,16 @@ class AnalyticsPollListenerTest {
     assertEquals(PollUtils.VOTE_POLL_OPERATION_NAME, data.getOperation());
     assertEquals(42L, data.getSpaceId(), "the vote is stored with the space of its poll");
     assertEquals(3L, data.getUserId());
+  }
+
+  @Test
+  void theListenerHearsOnlyTheCreationAndTheVote() {
+    listener.init();
+
+    // The listener hears the creation and the vote only: a removal reaches nothing that records a statistic
+    ArgumentCaptor<String> events = ArgumentCaptor.forClass(String.class);
+    verify(listenerService, times(2)).addListener(events.capture(), same(listener));
+    assertEquals(List.of(PollUtils.CREATE_POLL, PollUtils.VOTE_POLL), events.getAllValues());
   }
 
 }

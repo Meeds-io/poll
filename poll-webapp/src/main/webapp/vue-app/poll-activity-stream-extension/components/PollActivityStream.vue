@@ -28,6 +28,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
         :show-results="showResults"
         :final-results="finalResults"
         :is-space-member="isSpaceMember"
+        :scheduled="scheduled"
         :is-poll-creator="isPollCreator"
         @submit-vote="submitVote" />
     </v-card>
@@ -50,6 +51,11 @@ export default {
   data: () => ({
     poll: null,
     loading: false,
+    // The poll as the server last answered, kept apart from the card, which shows the click before the answer
+    storedPoll: null,
+    // The selection of the last click while a request is on its way: sent when that request returns
+    queuedSelection: null,
+    sending: false,
   }),
   computed: {
     remainingTime() {
@@ -75,6 +81,9 @@ export default {
     finalResults() {
       return this.poll && this.poll.endDateTime < new Date().getTime();
     },
+    scheduled() {
+      return !!this.activity?.publicationStartTime;
+    },
     isSpaceMember() {
       return this.activity && this.activity.activityStream && this.activity.activityStream.space && this.activity.activityStream.space.isMember;
     },
@@ -93,6 +102,7 @@ export default {
       this.$pollService.getPollById(this.pollId)
         .then(poll => {
           this.poll = poll;
+          this.storedPoll = this.copyOf(poll);
           if (!this.poll) {
             this.$root.$emit('activity-extension-abort', this.activityId);
           }
@@ -101,24 +111,69 @@ export default {
         .catch(() => this.$root.$emit('activity-extension-abort', this.activityId))
         .finally(() => this.loading = false);
     },
+    copyOf(poll) {
+      return poll && JSON.parse(JSON.stringify(poll));
+    },
+    selectedIds(poll) {
+      return poll?.options?.filter(option => option.voted).map(option => option.id) || [];
+    },
     submitVote(optionId) {
-      // The whole new selection: the clicked option on a single choice poll, toggled on a multiple answers one
-      const selected = this.poll.options.filter(option => option.voted).map(option => option.id);
-      let selection = [optionId];
-      if (this.poll.multipleAnswers) {
-        selection = selected.includes(optionId) ? selected.filter(id => id !== optionId) : [...selected, optionId];
+      // The whole new selection: the clicked option is toggled. On a single choice poll it replaces the vote,
+      // or removes it when it is the selected one; an empty selection removes the vote
+      const selected = this.selectedIds(this.poll);
+      let selection = this.poll.multipleAnswers ? [...selected, optionId] : [optionId];
+      if (selected.includes(optionId)) {
+        selection = selected.filter(id => id !== optionId);
       }
-      // Shown at once, then replaced by the poll as the server now has it
+      // Shown at once, whatever happens to the request
       this.poll.options.forEach(option => option.voted = selection.includes(option.id));
-      this.$pollService.updateVote(this.pollId, selection)
-        .then(poll => this.poll = poll)
-        .catch(error => {
-          const errorLabel = `poll.error.${error?.code}`;
-          const message = error?.code && this.$te(errorLabel) ? this.$t(errorLabel) : this.$t('activity.poll.errorSubmittingVote');
-          this.$root.$emit('alert-message', message, 'error');
-          // Back to the selection the server has
-          this.retrievePoll();
-        });
+      if (this.sending) {
+        // One request at a time: the latest selection waits for the one on its way, the ones in between are dropped
+        this.queuedSelection = selection;
+      } else {
+        this.sendVotes(selection);
+      }
+    },
+    sendVotes(selection, retried = false) {
+      this.sending = true;
+      return this.$pollService.updateVote(this.pollId, selection)
+        .then(poll => this.sendNextVote(poll),
+          error => {
+            if (this.queuedSelection) {
+              // A newer selection is waiting: this failure is superseded, the newer one is sent next
+              return this.sendNextVote(null);
+            }
+            if (error?.code === 'poll.vote.conflict' && !retried) {
+              // Crossed another request of the voter: once more, the server then holds the other one
+              return this.sendVotes(selection, true);
+            }
+            // Free before anything else, so that a failure of the restoration cannot leave the clicks unsent
+            this.sending = false;
+            this.restoreStoredPoll(error);
+          });
+    },
+    sendNextVote(poll) {
+      if (poll) {
+        this.storedPoll = this.copyOf(poll);
+      }
+      const selection = this.queuedSelection;
+      this.queuedSelection = null;
+      if (selection) {
+        // This answer is superseded: it only updated the stored poll
+        return this.sendVotes(selection);
+      }
+      if (poll) {
+        // Nothing newer: the card shows the poll as the server answers
+        this.poll = poll;
+      }
+      this.sending = false;
+    },
+    restoreStoredPoll(error) {
+      const errorLabel = `poll.error.${error?.code}`;
+      const message = error?.code && this.$te(errorLabel) ? this.$t(errorLabel) : this.$t('activity.poll.errorSubmittingVote');
+      this.$root.$emit('alert-message', message, 'error');
+      // Back to the poll the server has, its counts included, without asking for it again
+      this.poll = this.copyOf(this.storedPoll);
     }
   }
 };
