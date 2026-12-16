@@ -377,6 +377,39 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
   }
 
   @Test
+  public void voteOnAScheduledPoll() throws IllegalAccessException {
+    // Given
+    org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    Poll poll = new Poll();
+    poll.setQuestion("scheduled poll");
+    poll.setDurationType(ONE_WEEK);
+    poll.setCreatorId(Long.parseLong(user1Identity.getId()));
+    List<PollOption> pollOptionList = new ArrayList<>();
+    PollOption pollOption = new PollOption();
+    pollOption.setDescription(POLL_OPTION_DESCRIPTION);
+    pollOptionList.add(pollOption);
+    pollOptionList.add(secondOption());
+    spaceService.addRedactor(space, user1Identity.getRemoteId());
+    Poll createdPoll = pollService.createPoll(poll,
+                                              pollOptionList,
+                                              space.getId(),
+                                              MESSAGE,
+                                              testUser1Identity,
+                                              new ArrayList<>(),
+                                              System.currentTimeMillis() + 3600000l);
+    String optionId = String.valueOf(pollService.getPollOptionsByPollId(createdPoll.getId(), testUser1Identity).get(0).getId());
+
+    // When the post is still scheduled, the deprecated vote refuses it and stores nothing
+    assertThrows(IllegalAccessException.class, () -> pollService.vote(optionId, space.getId(), testUser1Identity));
+    assertFalse(pollService.didVote(testUser1Identity, createdPoll.getId()));
+
+    // When the post is published, the vote goes through
+    activityManager.publishScheduledActivity(String.valueOf(createdPoll.getActivityId()));
+    assertNotNull(pollService.vote(optionId, space.getId(), testUser1Identity));
+    assertTrue(pollService.didVote(testUser1Identity, createdPoll.getId()));
+  }
+
+  @Test
   public void getPollOptionTotalVotes() throws IllegalAccessException {
     // Given
     org.exoplatform.services.security.Identity testUser1Identity = new org.exoplatform.services.security.Identity(TESTUSER_1);

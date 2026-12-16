@@ -19,7 +19,9 @@ package io.meeds.poll.listener;
 
 import static io.meeds.poll.utils.PollUtils.*;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -129,6 +131,65 @@ public class GamificationPollListenerTest {
                                    && source.get(GAMIFICATION_EVENT_DETAILS).equals(EVENT_DETAILS)),
                                eq(null));
 
+  }
+
+  @Test
+  public void removeVoteCancelsThePointsOfTheVoterAndOfTheCreator() throws Exception {
+    when(event.getEventName()).thenReturn(REMOVE_VOTE);
+    when(event.getSource()).thenReturn(MODIFIER);
+    when(event.getData()).thenReturn(poll);
+    when(poll.getCreatorId()).thenReturn(CREATOR_ID);
+    when(poll.getActivityId()).thenReturn(ACTIVITY_ID);
+    when(poll.getSpaceId()).thenReturn(SPACE_ID);
+    when(identityManager.getOrCreateUserIdentity(MODIFIER)).thenReturn(modifierIdentity);
+    when(modifierIdentity.getId()).thenReturn(MODIFIER_ID);
+
+    gamificationListener.onEvent(event);
+
+    // The voter loses the points of voting, as they were earned: the voter earns, the creator receives
+    verify(listenerService, times(1)).broadcast(eq(GAMIFICATION_CANCEL_EVENT_NAME),
+                                                argThat((Map<String, String> source) -> source.get(GAMIFICATION_TRIGGER_NAME)
+                                                                                              .equals(VOTE_POLL_OPERATION_NAME)
+                                                    && source.get(GAMIFICATION_SENDER_ID).equals(MODIFIER_ID)
+                                                    && source.get(GAMIFICATION_RECEIVER_ID).equals(String.valueOf(CREATOR_ID))
+                                                    && source.get(GAMIFICATION_OBJECT_TYPE)
+                                                             .equals(GAMIFICATION_ACTIVITY_OBJECT_TYPE)
+                                                    && source.get(GAMIFICATION_OBJECT_ID).equals(String.valueOf(ACTIVITY_ID))
+                                                    && source.get(GAMIFICATION_EVENT_DETAILS).equals(EVENT_DETAILS)),
+                                                eq(null));
+    // The creator loses the points of receiving the vote: the creator earns, the voter receives
+    verify(listenerService,
+           times(1)).broadcast(eq(GAMIFICATION_CANCEL_EVENT_NAME),
+                               argThat((Map<String, String> source) -> source.get(GAMIFICATION_TRIGGER_NAME)
+                                                                             .equals(RECEIVE_POLL_VOTE_OPERATION_NAME)
+                                   && source.get(GAMIFICATION_SENDER_ID).equals(String.valueOf(CREATOR_ID))
+                                   && source.get(GAMIFICATION_RECEIVER_ID).equals(MODIFIER_ID)
+                                   && source.get(GAMIFICATION_OBJECT_TYPE).equals(GAMIFICATION_ACTIVITY_OBJECT_TYPE)
+                                   && source.get(GAMIFICATION_OBJECT_ID).equals(String.valueOf(ACTIVITY_ID))
+                                   && source.get(GAMIFICATION_EVENT_DETAILS).equals(EVENT_DETAILS)),
+                               eq(null));
+    // Nothing is earned by a removal
+    verify(listenerService, never()).broadcast(eq(GAMIFICATION_GENERIC_EVENT_NAME), any(), any());
+  }
+
+  @Test
+  public void aVoteCancelsNothing() throws Exception {
+    when(event.getEventName()).thenReturn(VOTE_POLL);
+    when(event.getSource()).thenReturn(MODIFIER);
+    when(event.getData()).thenReturn(poll);
+    when(identityManager.getOrCreateUserIdentity(MODIFIER)).thenReturn(modifierIdentity);
+    when(modifierIdentity.getId()).thenReturn(MODIFIER_ID);
+
+    gamificationListener.onEvent(event);
+
+    verify(listenerService, never()).broadcast(eq(GAMIFICATION_CANCEL_EVENT_NAME), any(), any());
+  }
+
+  @Test
+  public void theListenerListensToTheRemovalOfAVote() {
+    gamificationListener.init();
+
+    verify(listenerService, times(1)).addListener(REMOVE_VOTE, gamificationListener);
   }
 
 }

@@ -60,7 +60,7 @@
     {
       "name": "vote_in_poll",
       "title": "Vote in a poll",
-      "description": "Cast the current user's vote for a poll option and return the updated results. The user must be a member of the poll's space, the poll must still be open, and each user can vote only once. Get the option ids from get_poll_results first.",
+      "description": "Cast the current user's vote for a poll option and return the updated results. The user must be a member of the poll's space, the poll must still be open and its post published, and each user can vote only once. Get the option ids from get_poll_results first.",
       "input_schema": {
         "type": "object",
         "properties": {

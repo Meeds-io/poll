@@ -51,6 +51,7 @@ import org.exoplatform.services.listener.Listener;
 import org.exoplatform.services.listener.ListenerService;
 import org.exoplatform.services.security.Identity;
 import org.exoplatform.services.security.MembershipEntry;
+import org.exoplatform.social.core.manager.ActivityManager;
 
 import io.meeds.kernel.test.KernelExtension;
 import io.meeds.poll.BasePollTest;
@@ -58,6 +59,7 @@ import io.meeds.poll.dao.PollDAO;
 import io.meeds.poll.dao.PollOptionDAO;
 import io.meeds.poll.dao.PollVoteDAO;
 import io.meeds.poll.entity.PollEntity;
+import io.meeds.poll.entity.PollVoteEntity;
 import io.meeds.poll.model.Poll;
 import io.meeds.poll.model.PollOption;
 import io.meeds.poll.model.PollOptionView;
@@ -89,6 +91,9 @@ public class PollServiceUpdateVoteTest extends BasePollTest { // NOSONAR
 
   @Autowired
   private PollService               pollService;
+
+  @Autowired
+  private ActivityManager           activityManager;
 
   @Autowired
   private PollDAO                   pollDAO;
@@ -284,6 +289,79 @@ public class PollServiceUpdateVoteTest extends BasePollTest { // NOSONAR
   }
 
   @Test
+  public void aPostStillScheduledRefusesAnyVote() throws Exception {
+    Poll poll = createPoll(false, 2, System.currentTimeMillis() + 3_600_000L);
+    List<Long> options = optionIds(poll);
+
+    IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                                              () -> pollService.updateVote(poll.getId(), List.of(options.get(0)), voter));
+    assertEquals("poll.notPublished", e.getMessage());
+    // Refused before anything is written: the vote is not stored, even for a moment
+    assertEquals(0, pollVoteDAO.count());
+    // A removal is refused the same way
+    e = assertThrows(IllegalArgumentException.class, () -> pollService.updateVote(poll.getId(), List.of(), voter));
+    assertEquals("poll.notPublished", e.getMessage());
+    assertEquals(0, pollVoteDAO.count());
+    assertEquals(List.of(), EVENTS);
+
+    // Once the post is published, the vote goes through
+    activityManager.publishScheduledActivity(String.valueOf(poll.getActivityId()));
+    pollService.updateVote(poll.getId(), List.of(options.get(0)), voter);
+    assertEquals(List.of(options.get(0)), selection(poll));
+  }
+
+  @Test
+  public void aPostStillScheduledKeepsTheVoteItAlreadyHas() throws Exception {
+    Poll poll = createPoll(false, 2, System.currentTimeMillis() + 3_600_000L);
+    // A vote that is already there: the service itself refuses to create one on a scheduled post
+    PollVoteEntity existing = new PollVoteEntity();
+    existing.setPollOption(pollOptionDAO.findById(optionIds(poll).get(0)).orElseThrow());
+    existing.setVoterId(Long.parseLong(user2Identity.getId()));
+    existing.setVoteDate(new Date());
+    pollVoteDAO.save(existing);
+
+    IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                                              () -> pollService.updateVote(poll.getId(), List.of(), voter));
+
+    assertEquals("poll.notPublished", e.getMessage());
+    // The removal is refused before it deletes the vote, and no points are cancelled
+    assertEquals(1, pollVoteDAO.count());
+    assertEquals(List.of(), EVENTS);
+  }
+
+  @Test
+  public void aPollWhoseActivityIsGoneIsNotScheduled() throws Exception {
+    Poll poll = createPoll(false, 2, System.currentTimeMillis() + 3_600_000L);
+    activityManager.deleteActivity(String.valueOf(poll.getActivityId()));
+    List<Long> options = optionIds(poll);
+
+    pollService.updateVote(poll.getId(), List.of(options.get(0)), voter);
+
+    // Nothing says the post is scheduled: the vote goes through
+    assertEquals(List.of(options.get(0)), selection(poll));
+  }
+
+  @Test
+  public void aRefusalOfAccessComesBeforeAnyOtherRefusal() throws Exception {
+    Identity outsider = new Identity(TESTUSER_3);
+    Identity administrator = new Identity(TESTUSER_3, List.of(new MembershipEntry("/platform/administrators")));
+    // On a scheduled post, a user who is not a member never learns it is scheduled, whether they vote or remove a vote
+    Poll scheduled = createPoll(false, 2, System.currentTimeMillis() + 3_600_000L);
+    for (List<Long> selection : List.of(List.of(optionIds(scheduled).get(0)), List.<Long> of())) {
+      assertThrows(ObjectNotFoundException.class, () -> pollService.updateVote(scheduled.getId(), selection, outsider));
+      assertThrows(IllegalAccessException.class, () -> pollService.updateVote(scheduled.getId(), selection, administrator));
+    }
+    // A user who is not a member removes nothing: refused, the vote of a member stays and no points are cancelled
+    Poll poll = createPoll(false, 2);
+    pollService.updateVote(poll.getId(), List.of(optionIds(poll).get(0)), voter);
+    EVENTS.clear();
+    assertThrows(ObjectNotFoundException.class, () -> pollService.updateVote(poll.getId(), List.of(), outsider));
+    assertThrows(IllegalAccessException.class, () -> pollService.updateVote(poll.getId(), List.of(), administrator));
+    assertEquals(1, pollVoteDAO.count());
+    assertEquals(List.of(), EVENTS);
+  }
+
+  @Test
   public void onlyAMemberOfTheSpaceOfThePollCanVote() throws Exception {
     Poll poll = createPoll(false, 2);
     List<Long> selection = List.of(optionIds(poll).get(0));
@@ -352,6 +430,10 @@ public class PollServiceUpdateVoteTest extends BasePollTest { // NOSONAR
   }
 
   private Poll createPoll(boolean multipleAnswers, int optionsCount) throws IllegalAccessException {
+    return createPoll(multipleAnswers, optionsCount, null);
+  }
+
+  private Poll createPoll(boolean multipleAnswers, int optionsCount, Long publicationStartTime) throws IllegalAccessException {
     Poll poll = new Poll();
     poll.setQuestion("q1");
     poll.setDurationType(PollUtils.ONE_WEEK_DURATION);
@@ -362,7 +444,7 @@ public class PollServiceUpdateVoteTest extends BasePollTest { // NOSONAR
       option.setDescription("option" + i);
       options.add(option);
     }
-    return pollService.createPoll(poll, options, space.getId(), "message", new Identity(TESTUSER_1), new ArrayList<>());
+    return pollService.createPoll(poll, options, space.getId(), "message", new Identity(TESTUSER_1), new ArrayList<>(), publicationStartTime);
   }
 
   private List<Long> optionIds(Poll poll) throws IllegalAccessException {
