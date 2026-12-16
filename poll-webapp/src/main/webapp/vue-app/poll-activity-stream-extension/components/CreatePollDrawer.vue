@@ -58,14 +58,13 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                 rows="1"
                 row-height="15"
                 :max-length="MAX_LENGTH"
-                :class="{'poll-option-removable': !option.required}"
                 class="custom-poll-textarea poll-option-field pt-0 mb-3 flex-grow-1"
                 :placeholder="$t(`composer.poll.create.drawer.field.option${!option.required ? '.optional' : ''}`, {0: index + 1})" />
               <v-btn
                 v-if="!option.required"
                 :aria-label="$t('composer.poll.create.drawer.action.removeOption', {0: index + 1})"
                 :title="$t('composer.poll.create.drawer.action.removeOption', {0: index + 1})"
-                class="poll-option-remove"
+                class="poll-option-remove ms-2 mb-3"
                 icon
                 @click="removeOption(index)">
                 <v-icon small>fas fa-times</v-icon>
@@ -73,7 +72,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
             </v-list-item>
 
             <v-list-item
-              class="px-0 d-flex justify-space-between"
+              class="px-0 d-flex"
               aria-live="polite"
               dense>
               <template v-if="canAddOption">
