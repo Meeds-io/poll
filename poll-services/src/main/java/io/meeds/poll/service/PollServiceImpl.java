@@ -229,32 +229,6 @@ public class PollServiceImpl implements PollService {
   }
 
   /**
-   * Replaces the selection of the voter in one transaction: the deselected
-   * options are deleted, then the newly selected ones inserted, so that they
-   * never touch the same row. Package-private: the woven aspect advises it, and
-   * it never broadcasts nor calls social.
-   *
-   * @return the options the voter selected before
-   */
-  @ContainerTransactional(atomic = true)
-  List<Long> replaceSelectionAtomically(long pollId, long voterId, Set<Long> selection) {
-    List<Long> previousSelection = pollStorage.getVotedOptionIds(pollId, voterId);
-    List<Long> deselected = previousSelection.stream().filter(optionId -> !selection.contains(optionId)).toList();
-    if (!deselected.isEmpty()) {
-      pollStorage.deletePollVotes(deselected, voterId);
-    }
-    Date voteDate = new Date();
-    selection.stream().filter(optionId -> !previousSelection.contains(optionId)).forEach(optionId -> {
-      PollVote pollVote = new PollVote();
-      pollVote.setPollOptionId(optionId);
-      pollVote.setVoterId(voterId);
-      pollVote.setVoteDate(voteDate);
-      pollStorage.createPollVote(pollVote);
-    });
-    return previousSelection;
-  }
-
-  /**
    * {@inheritDoc}
    */
   @Override
@@ -416,6 +390,32 @@ public class PollServiceImpl implements PollService {
   @Override
   public boolean applyPublicationDates(long pollId, long activityId, long postedTime, long durationMillis) {
     return applyPublicationDatesAtomically(pollId, activityId, postedTime, durationMillis);
+  }
+
+  /**
+   * Replaces the selection of the voter in one transaction: the deselected
+   * options are deleted, then the newly selected ones inserted, so that they
+   * never touch the same row. Package-private: the woven aspect advises it, and
+   * it never broadcasts nor calls social.
+   *
+   * @return the options the voter selected before
+   */
+  @ContainerTransactional(atomic = true)
+  List<Long> replaceSelectionAtomically(long pollId, long voterId, Set<Long> selection) {
+    List<Long> previousSelection = pollStorage.getVotedOptionIds(pollId, voterId);
+    List<Long> deselected = previousSelection.stream().filter(optionId -> !selection.contains(optionId)).toList();
+    if (!deselected.isEmpty()) {
+      pollStorage.deletePollVotes(deselected, voterId);
+    }
+    Date voteDate = new Date();
+    selection.stream().filter(optionId -> !previousSelection.contains(optionId)).forEach(optionId -> {
+      PollVote pollVote = new PollVote();
+      pollVote.setPollOptionId(optionId);
+      pollVote.setVoterId(voterId);
+      pollVote.setVoteDate(voteDate);
+      pollStorage.createPollVote(pollVote);
+    });
+    return previousSelection;
   }
 
   /**
