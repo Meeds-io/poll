@@ -79,12 +79,13 @@
         margin-top: 0;
       }
       .answer-no-vote {
-        text-align: center;
+        text-align: start;
         border: 2px solid @primaryColor;
         box-sizing: border-box;
         border-radius: 5px;
         cursor: pointer; 
-        padding: 5px 0; 
+        padding-block: 5px;
+        padding-inline: 12px 0;
         transition: background .2s ease-in-out;
         -webkit-transition: background .2s ease-in-out;
         -moz-transition: background .2s ease-in-out;
@@ -137,6 +138,11 @@
       .voteAnswer {
         position: relative;
         margin-top: 10px;
+        // The option content is laid over the gauge: this padding keeps the radio or checkbox off the border.
+        // Only for the options of an open poll: a finished poll has no control to keep off the border.
+        &.poll-option-control .v-progress-linear__content {
+          padding-inline-start: 12px;
+        }
         .voteBackground {
           position: absolute;
           width: 0%;
