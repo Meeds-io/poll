@@ -297,6 +297,11 @@ public class PollServiceImpl implements PollService {
         if (!poll.getEndDate().after(new Date())) {
           throw new IllegalAccessException("User " + currentIdentity.getUserId() + " is not allowed to vote in an expired poll with id " + poll.getId() );
         }
+        // Same refusal as updateVote: no vote, and no points, while the post is scheduled
+        ExoSocialActivity activity = activityManager.getActivity(String.valueOf(poll.getActivityId()));
+        if (activity != null && activity.getPublicationStartTime() != null) {
+          throw new IllegalAccessException("User " + currentIdentity.getUserId() + " is not allowed to vote in the poll with id " + poll.getId() + " before its post is published");
+        }
         long currentUserIdentityId = PollUtils.getUserIdentityId(identityManager, currentIdentity.getUserId());
         pollVote.setVoterId(currentUserIdentityId);
         pollVote.setPollOptionId(Long.parseLong(pollOptionId));
