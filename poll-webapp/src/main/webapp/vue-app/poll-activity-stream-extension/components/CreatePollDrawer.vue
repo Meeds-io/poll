@@ -69,13 +69,10 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                 @click="removeOption(index)">
                 <v-icon small>fas fa-times</v-icon>
               </v-btn>
-              <span
-                v-else
-                class="poll-option-remove-slot ms-2 mb-3"></span>
             </v-list-item>
 
             <v-list-item
-              class="px-0 d-flex justify-space-between"
+              class="px-0 d-flex"
               aria-live="polite"
               dense>
               <template v-if="canAddOption">
@@ -87,7 +84,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                   <v-icon small class="me-2">fas fa-plus</v-icon>
                   {{ $t('composer.poll.create.drawer.action.addOption') }}
                 </v-btn>
-                <span class="poll-option-limit text-subtitle">
+                <span class="poll-option-limit text-subtitle ms-auto">
                   {{ $t('composer.poll.create.drawer.optionsLimit') }}
                 </span>
               </template>
