@@ -25,11 +25,8 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
       <poll-activity
         v-if="!loading"
         :poll="poll"
-        :show-results="showResults"
-        :final-results="finalResults"
         :is-space-member="isSpaceMember"
         :scheduled="scheduled"
-        :is-poll-creator="isPollCreator"
         @submit-vote="submitVote" />
     </v-card>
     <div
@@ -64,7 +61,7 @@ export default {
       const days = this.$pollUtils.getRemainingDate.inDays(nowDateTime, endDateTime);
       const hours = this.$pollUtils.getRemainingDate.inHours(nowDateTime, endDateTime) - this.$pollUtils.getRemainingDate.inDays(nowDateTime, endDateTime)*24;
       const minutes = this.$pollUtils.getRemainingDate.inMinutes(nowDateTime, endDateTime) - this.$pollUtils.getRemainingDate.inHours(nowDateTime, endDateTime)*60;
-      return this.finalResults ? this.$t('activity.poll.expired') : this.$t('activity.poll.remaining',{0: days, 1: hours, 2: minutes});
+      return this.poll?.closed ? this.$t('activity.poll.expired') : this.$t('activity.poll.remaining',{0: days, 1: hours, 2: minutes});
     },
     templateParams() {
       return this.activity && this.activity.templateParams;
@@ -75,20 +72,11 @@ export default {
     activityId() {
       return this.activity && this.activity.id;
     },
-    showResults() {
-      return this.poll && this.poll.options && this.poll.options.some(option => option.voted);
-    },
-    finalResults() {
-      return this.poll && this.poll.endDateTime < new Date().getTime();
-    },
     scheduled() {
       return !!this.activity?.publicationStartTime;
     },
     isSpaceMember() {
       return this.activity && this.activity.activityStream && this.activity.activityStream.space && this.activity.activityStream.space.isMember;
-    },
-    isPollCreator() {
-      return this.poll && this.poll.creator && this.poll.creator === eXo.env.portal.userName;
     }
   },
   created() {

@@ -24,56 +24,27 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
         class="question"
         v-sanitized-html="poll.question"></div>
       <div
-        :role="finalResults ? null : (poll.multipleAnswers ? 'group' : 'radiogroup')"
-        :aria-labelledby="finalResults ? null : `poll-${poll.id}-question`"
+        :role="poll.closed ? null : (poll.multipleAnswers ? 'group' : 'radiogroup')"
+        :aria-labelledby="poll.closed ? null : `poll-${poll.id}-question`"
         class="answer-content">
         <!-- An open poll: each option is a radio button (single choice) or a checkbox (multiple answers) -->
         <div
           v-for="(answer, index) in answersPercent"
           :key="index"
-          :role="finalResults ? null : controlRole"
-          :tabindex="finalResults ? null : 0"
-          :aria-checked="finalResults ? null : String(!!answer.voted)"
-          :aria-disabled="finalResults || canVote ? null : 'true'"
-          :aria-labelledby="finalResults ? null : `poll-${poll.id}-answer-${index}`"
-          :aria-describedby="!finalResults && (visibleResults || isPollCreator) && answer.percent ? `poll-${poll.id}-percent-${index}` : null"
-          :class="{ voteAnswer: true, 'poll-option-control': !finalResults, [answer.class]: (answer.class) }"
-          @click="!finalResults && handleVote(answer)"
-          @keydown.enter.space.prevent="!finalResults && !$event.repeat && handleVote(answer)">
-          <template v-if="!finalResults">
-            <div v-if="!visibleResults">
-              <v-progress-linear
-                v-if="isPollCreator"
-                :value="answer.percent"
-                color="transparent"
-                height="20"
-                :class="{ 'answer-cant-vote': !canVote, 'answer': true, 'creator-not-voted': true, selected: answer.voted }"
-                rounded>
-                <template>
-                  <div class="flex d-flex">
-                    <v-icon
-                      size="14"
-                      class="poll-option-icon me-2 my-auto">
-                      {{ controlIcon(answer) }}
-                    </v-icon>
-                    <span
-                      v-if="answer.percent"
-                      :id="`poll-${poll.id}-percent-${index}`"
-                      class="vote-percent"
-                      v-text="answer.percent"></span>
-                    <span
-                      :id="`poll-${poll.id}-answer-${index}`"
-                      class="vote-content text-truncate"
-                      :title="answer.description"
-                      v-sanitized-html="answer.description"></span>
-                  </div>
-                </template>
-              </v-progress-linear>
+          :role="poll.closed ? null : controlRole"
+          :tabindex="poll.closed ? null : 0"
+          :aria-checked="poll.closed ? null : String(!!answer.voted)"
+          :aria-disabled="poll.closed || canVote ? null : 'true'"
+          :aria-labelledby="poll.closed ? null : `poll-${poll.id}-answer-${index}`"
+          :aria-describedby="!poll.closed && poll.resultsVisible && answer.percent ? `poll-${poll.id}-percent-${index}` : null"
+          :class="{ voteAnswer: true, 'poll-option-control': !poll.closed, [answer.class]: (answer.class) }"
+          @click="!poll.closed && handleVote(answer)"
+          @keydown.enter.space.prevent="!poll.closed && !$event.repeat && handleVote(answer)">
+          <template v-if="!poll.closed">
+            <div v-if="!poll.resultsVisible">
               <div
-                :style="isPollCreator && 'margin-top: -30px'"
                 :title="!isSpaceMember && $t('activity.poll.not.space.member')"
-                :class="{ 'answer-cant-vote': !canVote, 'answer-no-vote no-select': true, active: answer.voted }"
-                v-else>
+                :class="{ 'answer-cant-vote': !canVote, 'answer-no-vote no-select': true, active: answer.voted }">
                 <v-icon
                   size="14"
                   class="poll-option-icon me-2">
@@ -81,7 +52,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                 </v-icon>
                 <span
                   :id="`poll-${poll.id}-answer-${index}`"
-                  :class="`vote-content ${isPollCreator && 'vote-content-poll-creator'}`" 
+                  class="vote-content"
                   v-sanitized-html="answer.description"></span>
               </div>
             </div>
@@ -90,7 +61,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
                 :value="answer.percent"
                 color="transparent"
                 height="20"
-                :class="{ 'answer': true, selected: answer.voted }"
+                :class="{ 'answer-cant-vote': !canVote, 'answer': true, selected: answer.voted }"
                 rounded>
                 <template>
                   <div class="flex d-flex">
@@ -116,7 +87,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
             <span
               :class="`voteBackground voteBackgroundPollCreator  ${!isSpaceMember && 'poll-creator-non-member'}`"
               :title="!isSpaceMember && $t('activity.poll.not.space.member')"
-              :style="{ width: (!visibleResults && isPollCreator) || visibleResults ? fixWidth(answer.percent) : '0%'}"></span>
+              :style="{ width: poll.resultsVisible ? fixWidth(answer.percent) : '0%'}"></span>
           </template>
 
           <template v-else>
@@ -189,17 +160,9 @@ export default {
       type: Object,
       default: null,
     },
-    showResults: {
-      type: Boolean,
-      default: false
-    },
     showTotalVotes: {
       type: Boolean,
       default: true
-    },
-    finalResults: {
-      type: Boolean,
-      default: false
     },
     submitButtonText: {
       type: String,
@@ -214,16 +177,8 @@ export default {
       type: Boolean,
       default: false,
     },
-    isPollCreator: {
-      type: Boolean,
-      default: false,
-    },
   },
   computed: {
-    // Follows the poll: a vote shows the results, removing it hides them again, with no reload
-    visibleResults() {
-      return this.showResults;
-    },
     answers() {
       return this.poll && this.poll.options;
     },
@@ -255,7 +210,7 @@ export default {
       return settings;
     },
     totalVotesShown() {
-      return this.showTotalVotes && (this.visibleResults || this.finalResults || this.isPollCreator);
+      return this.showTotalVotes && this.poll.resultsVisible;
     },
     totalVotesFormatted(){
       return this.totalVotes === 1 ? this.$t('activity.poll.single.vote.label',{0: this.totalVotes}) : this.$t('activity.poll.many.votes.label',{0: this.totalVotes});
