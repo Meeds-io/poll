@@ -123,7 +123,9 @@ export default {
         this.poll = poll;
         await Promise.all(poll.options.filter(option => option.votersCount > 0).map(option => this.readPage(option)));
       } catch (e) {
-        this.error = true;
+        if (loadId === this.loadId) {
+          this.error = true;
+        }
       } finally {
         if (loadId === this.loadId) {
           drawer.endLoading();
@@ -137,12 +139,16 @@ export default {
       try {
         const voters = await this.$pollService.getOptionVoters(this.poll.id, option.id, page.asked, PAGE_SIZE);
         if (loadId === this.loadId) {
-          page.voters.push(...voters);
+          // A vote cast since the last page moves the list by one: a voter already shown is not listed twice
+          const known = new Set(page.voters.map(voter => voter.id));
+          page.voters.push(...voters.filter(voter => !known.has(voter.id)));
           // The votes asked for, not the voters received: a voter whose account is gone is not in the page
           page.asked += PAGE_SIZE;
         }
       } catch (e) {
-        this.error = true;
+        if (loadId === this.loadId) {
+          this.error = true;
+        }
       } finally {
         page.loading = false;
       }
