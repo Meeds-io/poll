@@ -1,7 +1,7 @@
 <!--
   This file is part of the Meeds project (https://meeds.io/).
 
-  Copyright (C) 2022 Meeds Association contact@meeds.io
+  Copyright (C) 2026 Meeds Association contact@meeds.io
 
   This program is free software; you can redistribute it and/or
   modify it under the terms of the GNU Lesser General Public
@@ -29,21 +29,23 @@
     @focusout="seeAllShown = false"
     @click.capture.stop.prevent="openVotes"
     @keydown.enter.space.prevent.stop="openVotes">
-    <!-- The avatars are only for the eyes: the group is the button above -->
-    <exo-user-avatars-list
-      v-if="!seeAllShown"
-      :users="users"
-      :default-length="votersCount"
-      :max="maxVoters"
-      :icon-size="24"
-      :popover="false"
-      margin-left="ml-n3"
+    <!-- The avatars are only for the eyes: the group is the button above. They stay mounted under "See All": mounting them again would read each user again -->
+    <div
+      v-show="!seeAllShown"
       class="poll-option-voters-avatars"
       aria-hidden="true"
-      compact
-      inert />
+      inert>
+      <exo-user-avatars-list
+        :users="users"
+        :default-length="votersCount"
+        :max="maxVoters"
+        :icon-size="24"
+        :popover="false"
+        margin-left="ml-n3"
+        compact />
+    </div>
     <span
-      v-else
+      v-show="seeAllShown"
       class="poll-option-voters-see-all text-caption primary--text font-weight-bold text-no-wrap"
       v-text="$t('activity.poll.voters.seeAll')"></span>
   </div>
@@ -74,12 +76,16 @@ export default {
   }),
   computed: {
     users() {
-      // The shape that the avatar of the platform reads
+      // The shape that the avatar of the platform reads: with every one of these keys present, it asks the server for nothing
       return this.voters.map(voter => ({
         id: voter.id,
         username: voter.username,
         fullname: voter.fullName,
         avatar: voter.avatarUrl,
+        enabled: voter.enabled,
+        deleted: voter.deleted,
+        primaryProperty: null,
+        external: null,
       }));
     },
   },
