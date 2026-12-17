@@ -26,7 +26,8 @@ const lang = eXo.env.portal.language || 'en';
 // init Vue app when locale resources are ready
 const url = `/poll/i18n/locale.portlet.Poll?lang=${lang}`;
 // init Vue app when locale resources are ready
-exoi18n.loadLanguageAsync(lang, url).then(i18n => new Vue({i18n}));
+const i18nLoaded = exoi18n.loadLanguageAsync(lang, url);
+i18nLoaded.then(i18n => new Vue({i18n}));
 
 if (!Vue.prototype.$pollUtils) {
   window.Object.defineProperty(Vue.prototype, '$pollUtils', {
@@ -40,6 +41,24 @@ if (!Vue.prototype.$pollService) {
   });
 }
 
+let pageApp;
+
+// The components of the page itself, not of a card: deleting or scrolling away a card never removes them
+function initPageApp() {
+  if (pageApp) {
+    return;
+  }
+  const element = document.createElement('div');
+  element.setAttribute('id', 'pollPageApp');
+  document.querySelector('#vuetify-apps').append(element);
+  pageApp = i18nLoaded.then(i18n => Vue.createApp({
+    template: '<div><poll-votes-drawer /></div>',
+    vuetify: Vue.prototype.vuetifyOptions,
+    i18n,
+  }, element, 'Poll Page App'));
+}
+
 export function init() {
   initExtensions();
+  initPageApp();
 }

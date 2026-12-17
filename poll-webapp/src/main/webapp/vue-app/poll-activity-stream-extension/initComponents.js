@@ -22,6 +22,7 @@ import CreatePollToolbarAction from './components/CreatePollToolbarAction.vue';
 import PollActivityStream from './components/PollActivityStream.vue';
 import PollActivity from './components/PollActivity.vue';
 import PollOptionVoters from './components/PollOptionVoters.vue';
+import PollVotesDrawer from './components/PollVotesDrawer.vue';
 
 const components = {
   'create-poll-drawer': CreatePollDrawer,
@@ -30,6 +31,7 @@ const components = {
   'poll-activity-stream': PollActivityStream,
   'poll-activity': PollActivity,
   'poll-option-voters': PollOptionVoters,
+  'poll-votes-drawer': PollVotesDrawer,
 };
 
 for (const key in components) {
