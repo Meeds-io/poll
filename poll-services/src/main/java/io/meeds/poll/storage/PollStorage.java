@@ -21,6 +21,8 @@ package io.meeds.poll.storage;
 import java.util.Collection;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Repository;
 
@@ -118,6 +120,18 @@ public class PollStorage {
 
   public int countPollTotalVotes(long pollId) {
     return pollVoteDAO.countByPollId(pollId);
+  }
+
+  /** The people who voted in the poll, each counted once. */
+  public int countPollVoters(long pollId) {
+    return pollVoteDAO.countDistinctVotersByPollId(pollId);
+  }
+
+  /** The votes of each option of the poll; an option nobody chose is not in the map. */
+  public Map<Long, Integer> countPollVotesByOption(long pollId) {
+    return pollVoteDAO.countByPollIdGroupByOption(pollId)
+                      .stream()
+                      .collect(Collectors.toMap(row -> ((Number) row[0]).longValue(), row -> ((Number) row[1]).intValue()));
   }
 
   public boolean didVote(long currentUserIdentityId, Long pollId) {

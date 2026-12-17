@@ -106,7 +106,9 @@ public class PollRest  {
                                     currentIdentity,
                                     pollRestEntity.getFiles(),
                                     publicationStartTime);
-      return ResponseEntity.ok(RestEntityBuilder.fromPollView(pollService.getPollView(poll.getId(), currentIdentity)));
+      return ResponseEntity.ok()
+                           .cacheControl(NO_STORE)
+                           .body(RestEntityBuilder.fromPollView(pollService.getPollView(poll.getId(), currentIdentity)));
     } catch (ObjectNotFoundException e) {
       LOG.warn("The poll just created by user '{}' cannot be read back", currentIdentity.getUserId(), e);
       return ResponseEntity.notFound().build();

@@ -640,11 +640,103 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
 
     PollView view = pollService.getPollView(createdPoll.getId(), testUser1Identity);
 
-    // A count of 0 and "not voted" are values, never null: the card needs them to draw 0 %
+    // The creator sees the results: a count of 0 and "not voted" are values, never null
+    assertTrue(view.isResultsVisible());
+    assertEquals(0, view.getTotalVoters());
     for (PollOptionView option : view.getOptions()) {
       assertEquals(0, option.getVotes());
       assertEquals(false, option.getVoted());
     }
+  }
+
+  @Test
+  public void getPollViewHidesTheCountsFromAMemberWhoDidNotVote() throws Exception {
+    org.exoplatform.services.security.Identity creator = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    org.exoplatform.services.security.Identity member = new org.exoplatform.services.security.Identity(TESTUSER_2);
+    Poll createdPoll = createPollWithTwoOptions(creator);
+    List<PollOption> options = pollService.getPollOptionsByPollId(createdPoll.getId(), creator);
+    // Somebody voted, so that there is something to hide
+    pollService.updateVote(createdPoll.getId(), List.of(options.get(0).getId()), creator);
+
+    PollView view = pollService.getPollView(createdPoll.getId(), member);
+
+    assertFalse(view.isResultsVisible());
+    assertNull(view.getTotalVoters());
+    assertFalse(view.isClosed());
+    assertEquals(2, view.getOptions().size());
+    for (PollOptionView option : view.getOptions()) {
+      assertNull(option.getVotes(), "the count of an option is not for a member who did not vote");
+      assertEquals(false, option.getVoted(), "what the viewer did is always returned");
+    }
+  }
+
+  @Test
+  public void getPollViewShowsTheCountsToAMemberWhoVotedAndZeroForAnOptionNobodyChose() throws Exception {
+    org.exoplatform.services.security.Identity creator = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    org.exoplatform.services.security.Identity member = new org.exoplatform.services.security.Identity(TESTUSER_2);
+    Poll createdPoll = createPollWithTwoOptions(creator);
+    List<PollOption> options = pollService.getPollOptionsByPollId(createdPoll.getId(), creator);
+    pollService.updateVote(createdPoll.getId(), List.of(options.get(0).getId()), creator);
+    pollService.updateVote(createdPoll.getId(), List.of(options.get(0).getId()), member);
+
+    PollView view = pollService.getPollView(createdPoll.getId(), member);
+
+    assertTrue(view.isResultsVisible());
+    assertEquals(2, view.getTotalVoters());
+    assertEquals(2, view.getOptions().get(0).getVotes());
+    // The grouped query has no row for this option: it is 0, never missing
+    assertEquals(0, view.getOptions().get(1).getVotes());
+    assertEquals(true, view.getOptions().get(0).getVoted());
+    assertEquals(false, view.getOptions().get(1).getVoted());
+  }
+
+  @Test
+  public void getPollViewCountsAVoterOnceWhateverTheNumberOfOptionsTheyChose() throws Exception {
+    org.exoplatform.services.security.Identity creator = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    org.exoplatform.services.security.Identity member = new org.exoplatform.services.security.Identity(TESTUSER_2);
+    Poll multiple = new Poll();
+    multiple.setQuestion("q1");
+    multiple.setDurationType(ONE_WEEK);
+    multiple.setMultipleAnswers(true);
+    Poll multiplePoll = pollService.createPoll(multiple,
+                                               List.of(secondOption(), secondOption(), secondOption()),
+                                               space.getId(),
+                                               MESSAGE,
+                                               creator,
+                                               new ArrayList<>());
+    List<PollOption> options = pollService.getPollOptionsByPollId(multiplePoll.getId(), creator);
+    pollService.updateVote(multiplePoll.getId(), List.of(options.get(0).getId(), options.get(1).getId()), member);
+    pollService.updateVote(multiplePoll.getId(), List.of(options.get(0).getId()), creator);
+
+    PollView view = pollService.getPollView(multiplePoll.getId(), member);
+
+    // Two voters, three votes: the total is a number of people
+    assertEquals(2, view.getTotalVoters());
+    assertEquals(2, view.getOptions().get(0).getVotes());
+    assertEquals(1, view.getOptions().get(1).getVotes());
+    assertEquals(0, view.getOptions().get(2).getVotes());
+  }
+
+  @Test
+  public void aPollThatHasEndedShowsItsCountsToAMemberWhoDidNotVote() throws Exception {
+    org.exoplatform.services.security.Identity creator = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    org.exoplatform.services.security.Identity member = new org.exoplatform.services.security.Identity(TESTUSER_2);
+    Poll createdPoll = createPollWithTwoOptions(creator);
+    List<PollOption> options = pollService.getPollOptionsByPollId(createdPoll.getId(), creator);
+    pollService.updateVote(createdPoll.getId(), List.of(options.get(1).getId()), creator);
+    // Open: hidden from this member
+    assertFalse(pollService.getPollView(createdPoll.getId(), member).isResultsVisible());
+    endPoll(createdPoll);
+
+    PollView view = pollService.getPollView(createdPoll.getId(), member);
+
+    // A poll that is closed always shows its results: both come from the same test of the end
+    assertTrue(view.isClosed());
+    assertTrue(view.isResultsVisible());
+    assertEquals(1, view.getTotalVoters());
+    assertEquals(0, view.getOptions().get(0).getVotes());
+    assertEquals(1, view.getOptions().get(1).getVotes());
+    assertEquals(false, view.getOptions().get(1).getVoted());
   }
 
   @Test
@@ -685,7 +777,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     assertEquals(2, viewOfUser1.getOptions().size());
     assertEquals(options.get(0).getId(), viewOfUser1.getOptions().get(0).getId());
     assertEquals("pollOption1", viewOfUser1.getOptions().get(0).getDescription());
-    // Votes are the same for every viewer, "voted" depends on the viewer
+    // Both viewers see the counts, as the creator and as a voter; "voted" depends on the viewer
     assertEquals(2, viewOfUser1.getOptions().get(0).getVotes());
     assertEquals(1, viewOfUser1.getOptions().get(1).getVotes());
     assertEquals(true, viewOfUser1.getOptions().get(0).getVoted());

@@ -45,6 +45,8 @@ public class RestEntityBuilder {
     pollRestEntity.setClosed(pollView.isClosed());
     pollRestEntity.setVotesVisible(pollView.isVotesVisible());
     pollRestEntity.setMultipleAnswers(pollView.isMultipleAnswers());
+    pollRestEntity.setResultsVisible(pollView.isResultsVisible());
+    pollRestEntity.setTotalVoters(pollView.getTotalVoters());
     pollRestEntity.setOptions(pollView.getOptions()
                                       .stream()
                                       .map(option -> new PollOptionRestEntity(option.getId(),
