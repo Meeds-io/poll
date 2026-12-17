@@ -123,9 +123,38 @@
         .vote-count {
           position: relative;
           z-index: 1;
+          box-sizing: border-box;
+          min-width: calc(~"12px + 2em");
+          text-align: end;
         }
         &:hover {
           cursor: pointer;
+        }
+      }
+      // The voters of an option sit beside its radio or checkbox, over the row
+      .poll-option-row {
+        position: relative;
+        margin-top: 10px;
+        // The room of the voters (three avatars and "+N"): the text of the option stops before them, never under them
+        &.poll-option-has-voters .vote-count {
+          min-width: calc(~"12px + 2em + 100px");
+        }
+        .voteAnswer {
+          margin-top: 0;
+        }
+        .poll-option-voters {
+          position: absolute;
+          top: 50%;
+          // Before the number of voters, whose width is fixed below
+          inset-inline-end: calc(~"12px + 2em");
+          transform: translateY(-50%);
+          // Over the content of the row (the gauge puts it at 2), so that a click lands on the group and not on the vote
+          z-index: 3;
+          border-radius: 12px;
+          &:focus-visible {
+            outline: 2px solid @primaryColor;
+            outline-offset: 2px;
+          }
         }
       }
       .voteAnswer {
