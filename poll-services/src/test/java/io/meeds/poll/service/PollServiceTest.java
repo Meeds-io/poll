@@ -49,6 +49,7 @@ import io.meeds.kernel.test.KernelExtension;
 import io.meeds.poll.BasePollTest;
 import io.meeds.poll.dao.PollDAO;
 import io.meeds.poll.entity.PollEntity;
+import io.meeds.poll.entity.PollVoteEntity;
 import io.meeds.poll.dao.PollOptionDAO;
 import io.meeds.poll.dao.PollVoteDAO;
 import io.meeds.poll.model.Poll;
@@ -1095,6 +1096,134 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
 
     assertTrue(pollService.getPollView(visiblePoll.getId(), testUser1Identity).isVotesVisible());
     assertFalse(pollService.getPollView(anonymousPoll.getId(), testUser1Identity).isVotesVisible());
+  }
+
+  @Test
+  public void getPollViewGivesTheThreeMostRecentVotersOfAnOptionOnAPollThatShowsThem() throws Exception {
+    org.exoplatform.services.security.Identity creator = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    Poll poll = createPollWithVotes(true, creator);
+    List<PollOption> options = pollService.getPollOptionsByPollId(poll.getId(), creator);
+    // Four voters of the first option, the oldest vote first in time; one voter of the second
+    long now = System.currentTimeMillis();
+    voteAt(options.get(0), TESTUSER_3, new Date(now - 4000L));
+    voteAt(options.get(0), "root", new Date(now - 3000L));
+    voteAt(options.get(0), TESTUSER_2, new Date(now - 2000L));
+    voteAt(options.get(0), TESTUSER_1, new Date(now - 1000L));
+    voteAt(options.get(1), TESTUSER_3, new Date(now - 500L));
+
+    PollView view = pollService.getPollView(poll.getId(), creator);
+
+    PollOptionView first = view.getOptions().get(0);
+    assertEquals(List.of(TESTUSER_1, TESTUSER_2, "root"),
+                 first.getVoters().stream().map(voter -> voter.getRemoteId()).toList(),
+                 "three voters at most, the most recent vote first");
+    assertEquals(4, first.getVotersCount(), "the number of voters of the option, to tell how many more there are");
+    PollOptionView second = view.getOptions().get(1);
+    assertEquals(List.of(TESTUSER_3), second.getVoters().stream().map(voter -> voter.getRemoteId()).toList());
+    assertEquals(1, second.getVotersCount());
+  }
+
+  @Test
+  public void getPollViewGivesNoVoterOfAnOptionNobodyChose() throws Exception {
+    org.exoplatform.services.security.Identity creator = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    Poll poll = createPollWithVotes(true, creator);
+    List<PollOption> options = pollService.getPollOptionsByPollId(poll.getId(), creator);
+    voteAt(options.get(0), TESTUSER_1, new Date());
+
+    PollOptionView empty = pollService.getPollView(poll.getId(), creator).getOptions().get(1);
+
+    assertNotNull(empty.getVoters(), "the voters are shown on this poll: an empty list, not an absence");
+    assertTrue(empty.getVoters().isEmpty());
+    assertEquals(0, empty.getVotersCount());
+  }
+
+  @Test
+  public void getPollViewNeverGivesAVoterOfAnAnonymousPoll() throws Exception {
+    org.exoplatform.services.security.Identity creator = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    org.exoplatform.services.security.Identity member = new org.exoplatform.services.security.Identity(TESTUSER_2);
+    org.exoplatform.services.security.Identity manager = new org.exoplatform.services.security.Identity("root");
+    Poll poll = createPollWithVotes(false, creator);
+    List<PollOption> options = pollService.getPollOptionsByPollId(poll.getId(), creator);
+    voteAt(options.get(0), TESTUSER_1, new Date());
+    voteAt(options.get(0), TESTUSER_2, new Date());
+
+    // The creator, a member who voted and a manager of the space see the counts, never who voted
+    assertNoVoter(pollService.getPollView(poll.getId(), creator));
+    assertNoVoter(pollService.getPollView(poll.getId(), member));
+    assertNoVoter(pollService.getPollView(poll.getId(), manager));
+    assertEquals(2, pollService.getPollView(poll.getId(), creator).getOptions().get(0).getVotes());
+
+    // An ended poll does not reveal them either
+    endPoll(poll);
+    org.exoplatform.services.security.Identity other = new org.exoplatform.services.security.Identity(TESTUSER_2);
+    PollView ended = pollService.getPollView(poll.getId(), other);
+    assertTrue(ended.isResultsVisible());
+    assertNoVoter(ended);
+    assertNoVoter(pollService.getPollView(poll.getId(), creator));
+  }
+
+  @Test
+  public void getPollViewGivesNoVoterWhileTheResultsAreHidden() throws Exception {
+    org.exoplatform.services.security.Identity creator = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    org.exoplatform.services.security.Identity member = new org.exoplatform.services.security.Identity(TESTUSER_2);
+    Poll poll = createPollWithVotes(true, creator);
+    List<PollOption> options = pollService.getPollOptionsByPollId(poll.getId(), creator);
+    voteAt(options.get(0), TESTUSER_1, new Date());
+
+    // A member who has not voted: the poll shows its votes, but not to this member yet
+    PollView hidden = pollService.getPollView(poll.getId(), member);
+    assertFalse(hidden.isResultsVisible());
+    assertNoVoter(hidden);
+
+    // Once the member voted, the results and the voters are shown
+    pollService.updateVote(poll.getId(), List.of(options.get(1).getId()), member);
+    PollView shown = pollService.getPollView(poll.getId(), member);
+    assertTrue(shown.isResultsVisible());
+    assertEquals(List.of(TESTUSER_1),
+                 shown.getOptions().get(0).getVoters().stream().map(voter -> voter.getRemoteId()).toList());
+  }
+
+  @Test
+  public void getPollViewSkipsAVoterWhoseIdentityIsGone() throws Exception {
+    org.exoplatform.services.security.Identity creator = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    Poll poll = createPollWithVotes(true, creator);
+    List<PollOption> options = pollService.getPollOptionsByPollId(poll.getId(), creator);
+    long now = System.currentTimeMillis();
+    voteAt(options.get(0), TESTUSER_2, new Date(now - 2000L));
+    PollVoteEntity ghost = new PollVoteEntity();
+    ghost.setPollOption(pollOptionDAO.findById(options.get(0).getId()).orElseThrow());
+    ghost.setVoterId(Long.MAX_VALUE);
+    ghost.setVoteDate(new Date(now - 1000L));
+    pollVoteDAO.save(ghost);
+
+    PollOptionView first = pollService.getPollView(poll.getId(), creator).getOptions().get(0);
+
+    assertEquals(List.of(TESTUSER_2), first.getVoters().stream().map(voter -> voter.getRemoteId()).toList());
+    assertEquals(2, first.getVotersCount(), "the count stays the one of the votes");
+  }
+
+  private void assertNoVoter(PollView view) {
+    for (PollOptionView option : view.getOptions()) {
+      assertNull(option.getVoters(), "no identity leaves the server");
+      assertNull(option.getVotersCount());
+    }
+  }
+
+  private Poll createPollWithVotes(boolean votesVisible, org.exoplatform.services.security.Identity creator) throws IllegalAccessException {
+    Poll poll = new Poll();
+    poll.setQuestion("q1");
+    poll.setDurationType(ONE_WEEK);
+    poll.setVotesVisible(votesVisible);
+    return pollService.createPoll(poll, List.of(secondOption(), secondOption()), space.getId(), MESSAGE, creator, new ArrayList<>());
+  }
+
+  /** A vote at a given instant, written directly so that the order of the votes is known. */
+  private void voteAt(PollOption option, String username, Date voteDate) {
+    PollVoteEntity vote = new PollVoteEntity();
+    vote.setPollOption(pollOptionDAO.findById(option.getId()).orElseThrow());
+    vote.setVoterId(Long.parseLong(identityManager.getOrCreateUserIdentity(username).getId()));
+    vote.setVoteDate(voteDate);
+    pollVoteDAO.save(vote);
   }
 
   @Test

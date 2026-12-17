@@ -18,6 +18,10 @@
  */
 package io.meeds.poll.model;
 
+import java.util.List;
+
+import org.exoplatform.social.core.identity.model.Identity;
+
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -40,4 +44,14 @@ public class PollOptionView {
 
   /** The number of votes of the option. */
   private Integer votes;
+
+  /**
+   * The most recent voters of the option, at most three, the most recent
+   * vote first. Null unless the poll shows who voted and this user sees the
+   * results: an anonymous poll never has them.
+   */
+  private List<Identity> voters;
+
+  /** The number of voters of the option, set with {@link #voters}. */
+  private Integer votersCount;
 }

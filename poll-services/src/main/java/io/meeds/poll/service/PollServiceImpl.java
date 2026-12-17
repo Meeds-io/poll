@@ -66,6 +66,9 @@ public class PollServiceImpl implements PollService {
   /** A poll has at most this many options, whatever the client. */
   private static final int MAX_OPTIONS = 10;
 
+  /** How many voters of an option the answer carries: the whole list is a page of its own. */
+  private static final int FIRST_VOTERS_COUNT = 3;
+
   @Autowired
   private PollStorage     pollStorage;
 
@@ -167,15 +170,21 @@ public class PollServiceImpl implements PollService {
     // The figures come from two aggregate queries, only for who may see them
     Map<Long, Integer> votesByOption = resultsVisible ? pollStorage.countPollVotesByOption(pollId) : null;
     Integer totalVoters = resultsVisible ? pollStorage.countPollVoters(pollId) : null;
+    // The identities leave the server only on a poll that shows who voted, to who sees the results
+    boolean votersVisible = resultsVisible && poll.isVotesVisible();
     List<PollOptionView> options = pollStorage.getPollOptionsByPollId(pollId)
                                               .stream()
-                                              .map(option -> new PollOptionView(option.getId(),
-                                                                                option.getDescription(),
-                                                                                votedOptionIds.contains(option.getId()),
-                                                                                // An option nobody chose has no row: 0 votes
-                                                                                votesByOption == null ? null
-                                                                                                      : votesByOption.getOrDefault(option.getId(),
-                                                                                                                                   0)))
+                                              .map(option -> {
+                                                // An option nobody chose has no row: 0 votes
+                                                Integer votes = votesByOption == null ? null
+                                                                                      : votesByOption.getOrDefault(option.getId(), 0);
+                                                return new PollOptionView(option.getId(),
+                                                                          option.getDescription(),
+                                                                          votedOptionIds.contains(option.getId()),
+                                                                          votes,
+                                                                          votersVisible ? getFirstVoters(option.getId(), votes) : null,
+                                                                          votersVisible ? votes : null);
+                                              })
                                               .toList();
     Identity creator = identityManager.getIdentity(String.valueOf(poll.getCreatorId()));
     return new PollView(poll.getId(),
@@ -188,6 +197,19 @@ public class PollServiceImpl implements PollService {
                         options,
                         resultsVisible,
                         totalVoters);
+  }
+
+  /** The identities of the most recent voters of an option: one query, and none for an option nobody chose. */
+  private List<Identity> getFirstVoters(long optionId, int votes) {
+    if (votes == 0) {
+      return List.of();
+    }
+    return pollStorage.getMostRecentVoterIds(optionId, FIRST_VOTERS_COUNT)
+                      .stream()
+                      .map(voterId -> identityManager.getIdentity(String.valueOf(voterId)))
+                      // A voter whose identity is gone is left out, the count stays the one of the votes
+                      .filter(Objects::nonNull)
+                      .toList();
   }
 
   @Override

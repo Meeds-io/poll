@@ -96,7 +96,7 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
   @Test
   public void testFromPollView() {
     // Given
-    PollView pollView = pollView("creator", true, true, true, List.of(new PollOptionView(2L, POLL_OPTION_DESCRIPTION, true, 3)));
+    PollView pollView = pollView("creator", true, true, true, List.of(new PollOptionView(2L, POLL_OPTION_DESCRIPTION, true, 3, null, null)));
     pollView.setResultsVisible(true);
     pollView.setTotalVoters(5);
 
@@ -124,7 +124,7 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
   @Test
   public void testFromPollViewHidesWhatTheViewerCannotSee() {
     // Given: a view where the votes are not visible to the viewer
-    PollView pollView = pollView(null, false, false, false, List.of(new PollOptionView(2L, POLL_OPTION_DESCRIPTION, null, null)));
+    PollView pollView = pollView(null, false, false, false, List.of(new PollOptionView(2L, POLL_OPTION_DESCRIPTION, null, null, null, null)));
 
     // When
     JsonNode json = JsonMapper.builder().build().valueToTree(RestEntityBuilder.fromPollView(pollView));
@@ -233,7 +233,7 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
   @Test
   public void testFromPollViewShowsTheFiguresEvenWhenTheyAreZero() {
     // A viewer who may see the results of a poll nobody voted for: 0 is a figure, it is not hidden
-    PollView pollView = pollView("creator", false, false, false, List.of(new PollOptionView(2L, POLL_OPTION_DESCRIPTION, false, 0)));
+    PollView pollView = pollView("creator", false, false, false, List.of(new PollOptionView(2L, POLL_OPTION_DESCRIPTION, false, 0, null, null)));
     pollView.setResultsVisible(true);
     pollView.setTotalVoters(0);
 
