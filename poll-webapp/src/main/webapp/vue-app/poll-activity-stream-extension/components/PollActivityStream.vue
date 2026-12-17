@@ -160,6 +160,16 @@ export default {
       const errorLabel = `poll.error.${error?.code}`;
       const message = error?.code && this.$te(errorLabel) ? this.$t(errorLabel) : this.$t('activity.poll.errorSubmittingVote');
       this.$root.$emit('alert-message', message, 'error');
+      if (error?.code === 'poll.closed') {
+        // The poll ended since the card read it: the stored copy is out of date, and only the server says
+        // that a poll is closed, so it is read again. The stored copy comes back only if that read fails
+        return this.$pollService.getPollById(this.pollId)
+          .then(poll => {
+            this.poll = poll;
+            this.storedPoll = this.copyOf(poll);
+          })
+          .catch(() => this.poll = this.copyOf(this.storedPoll));
+      }
       // Back to the poll the server has, its counts included, without asking for it again
       this.poll = this.copyOf(this.storedPoll);
     }
