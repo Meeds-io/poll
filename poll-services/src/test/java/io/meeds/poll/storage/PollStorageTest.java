@@ -325,6 +325,29 @@ public class PollStorageTest extends BasePollTest { // NOSONAR
     assertEquals(2, votes.size());
   }
 
+  @Test
+  public void theMostRecentVotersOfAnOptionComeFirstAndAreLimited() throws Exception { // NOSONAR
+    PollEntity pollEntity = createPollEntity();
+    PollOptionEntity option = createPollOptionEntity(pollEntity);
+    long now = System.currentTimeMillis();
+    // Voted in this order of time: 4 (now + 3 s), 2 (now + 2 s), 3 (now + 1 s), 1 (now), 5 (now, same instant as 1)
+    createPollVoteEntity(option, STORED_VOTER_ID + 1, new Date(now));
+    createPollVoteEntity(option, STORED_VOTER_ID + 2, new Date(now + 2000));
+    createPollVoteEntity(option, STORED_VOTER_ID + 3, new Date(now + 1000));
+    createPollVoteEntity(option, STORED_VOTER_ID + 4, new Date(now + 3000));
+    createPollVoteEntity(option, STORED_VOTER_ID + 5, new Date(now));
+    // Neither another option of the poll nor another poll is mixed in, even when more recent
+    createPollVoteEntity(createPollOptionEntity(pollEntity), STORED_VOTER_ID + 6, new Date(now + 9000));
+    createPollVoteEntity(createPollOptionEntity(createPollEntity()), STORED_VOTER_ID + 7, new Date(now + 9000));
+
+    assertEquals(List.of(STORED_VOTER_ID + 4, STORED_VOTER_ID + 2, STORED_VOTER_ID + 3),
+                 pollStorage.getMostRecentVoterIds(option.getId(), 3));
+    // Two votes at the same instant: the one saved last comes first, so the order never changes between two reads
+    assertEquals(List.of(STORED_VOTER_ID + 4, STORED_VOTER_ID + 2, STORED_VOTER_ID + 3, STORED_VOTER_ID + 5, STORED_VOTER_ID + 1),
+                 pollStorage.getMostRecentVoterIds(option.getId(), 10));
+    assertTrue(pollStorage.getMostRecentVoterIds(createPollOptionEntity(pollEntity).getId(), 3).isEmpty());
+  }
+
   protected PollEntity createPollEntity() {
     Date createdDate = new Date(System.currentTimeMillis());
     Date endDate = new Date(11508484583260L);
@@ -348,11 +371,14 @@ public class PollStorageTest extends BasePollTest { // NOSONAR
   }
 
   protected PollVoteEntity createPollVoteEntity(PollOptionEntity pollOptionEntity, long voterId) {
-    Date createdDate = new Date(System.currentTimeMillis());
+    return createPollVoteEntity(pollOptionEntity, voterId, new Date(System.currentTimeMillis()));
+  }
+
+  protected PollVoteEntity createPollVoteEntity(PollOptionEntity pollOptionEntity, long voterId, Date voteDate) {
     PollVoteEntity pollVoteEntity = new PollVoteEntity();
     pollVoteEntity.setPollOption(pollOptionEntity);
     pollVoteEntity.setVoterId(voterId);
-    pollVoteEntity.setVoteDate(createdDate);
+    pollVoteEntity.setVoteDate(voteDate);
     return pollVoteDAO.save(pollVoteEntity);
   }
 

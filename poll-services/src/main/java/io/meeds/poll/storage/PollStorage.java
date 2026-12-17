@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
 
 import io.meeds.poll.dao.PollDAO;
@@ -132,6 +133,11 @@ public class PollStorage {
     return pollVoteDAO.countByPollIdGroupByOption(pollId)
                       .stream()
                       .collect(Collectors.toMap(row -> ((Number) row[0]).longValue(), row -> ((Number) row[1]).intValue()));
+  }
+
+  /** The identity ids of the last people who chose the option, the most recent vote first. */
+  public List<Long> getMostRecentVoterIds(long pollOptionId, int limit) {
+    return pollVoteDAO.findVoterIdsByOptionId(pollOptionId, PageRequest.of(0, limit));
   }
 
   public boolean didVote(long currentUserIdentityId, Long pollId) {

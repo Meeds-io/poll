@@ -21,6 +21,7 @@ package io.meeds.poll.dao;
 import java.util.Collection;
 import java.util.List;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -76,6 +77,18 @@ public interface PollVoteDAO extends JpaRepository<PollVoteEntity, Long> {
           AND pv.voterId = :voterId
       """)
   List<Long> findOptionIdsByPollIdAndVoterId(@Param("pollId") long pollId, @Param("voterId") long voterId);
+
+  /**
+   * The people who chose the option, the most recent vote first. Two votes at
+   * the same instant (one voter on several options) are told apart by their
+   * id, so that the order never changes between two reads.
+   */
+  @Query("""
+          SELECT pv.voterId FROM PollVote pv
+          WHERE pv.pollOption.id = :optionId
+          ORDER BY pv.voteDate DESC, pv.id DESC
+      """)
+  List<Long> findVoterIdsByOptionId(@Param("optionId") long optionId, Pageable pageable);
 
   @Modifying(flushAutomatically = true, clearAutomatically = true)
   @Query("""
