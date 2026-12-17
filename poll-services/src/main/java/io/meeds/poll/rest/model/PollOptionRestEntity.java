@@ -18,6 +18,8 @@
  */
 package io.meeds.poll.rest.model;
 
+import java.util.List;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 
@@ -38,4 +40,8 @@ public class PollOptionRestEntity {
   private Integer votes;
 
   private Boolean voted;
+
+  private List<PollVoterRestEntity> voters;
+
+  private Integer votersCount;
 }

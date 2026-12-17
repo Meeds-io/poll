@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import org.exoplatform.commons.utils.CommonsUtils;
+import org.exoplatform.social.core.identity.model.Identity;
 import org.exoplatform.social.core.manager.IdentityManager;
 
 import io.meeds.poll.model.Poll;
@@ -30,6 +31,7 @@ import io.meeds.poll.model.PollOption;
 import io.meeds.poll.model.PollView;
 import io.meeds.poll.rest.model.PollOptionRestEntity;
 import io.meeds.poll.rest.model.PollRestEntity;
+import io.meeds.poll.rest.model.PollVoterRestEntity;
 
 public class RestEntityBuilder {
 
@@ -52,9 +54,23 @@ public class RestEntityBuilder {
                                       .map(option -> new PollOptionRestEntity(option.getId(),
                                                                               option.getDescription(),
                                                                               option.getVotes(),
-                                                                              option.getVoted()))
+                                                                              option.getVoted(),
+                                                                              fromVoters(option.getVoters()),
+                                                                              option.getVotersCount()))
                                       .toList());
     return pollRestEntity;
+  }
+
+  private static List<PollVoterRestEntity> fromVoters(List<Identity> voters) {
+    return voters == null ? null
+                          : voters.stream()
+                                  .map(voter -> new PollVoterRestEntity(voter.getId(),
+                                                                        voter.getRemoteId(),
+                                                                        voter.getProfile().getFullName(),
+                                                                        voter.getProfile().getAvatarUrl(),
+                                                                        voter.isEnable(),
+                                                                        voter.isDeleted()))
+                                  .toList();
   }
 
   public static final PollRestEntity fromPoll(Poll poll,

@@ -28,94 +28,105 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
         :aria-labelledby="poll.closed ? null : `poll-${poll.id}-question`"
         class="answer-content">
         <!-- An open poll: each option is a radio button (single choice) or a checkbox (multiple answers) -->
+        <!-- The voters are beside the radio or the checkbox, not inside it: its children are not exposed to assistive technology -->
         <div
           v-for="(answer, index) in answers"
           :key="index"
-          :role="poll.closed ? null : controlRole"
-          :tabindex="poll.closed ? null : 0"
-          :aria-checked="poll.closed ? null : String(!!answer.voted)"
-          :aria-disabled="poll.closed || canVote ? null : 'true'"
-          :aria-labelledby="poll.closed ? null : `poll-${poll.id}-answer-${index}`"
-          :aria-describedby="!poll.closed && poll.resultsVisible ? `poll-${poll.id}-count-${index}` : null"
-          :class="{ voteAnswer: true, 'poll-option-control': !poll.closed, [answer.class]: (answer.class) }"
-          @click="!poll.closed && handleVote(answer)"
-          @keydown.enter.space.prevent="!poll.closed && !$event.repeat && handleVote(answer)">
-          <template v-if="!poll.closed">
-            <div v-if="!poll.resultsVisible">
-              <div
-                :title="!isSpaceMember && $t('activity.poll.not.space.member')"
-                :class="{ 'answer-cant-vote': !canVote, 'answer-no-vote no-select': true, active: answer.voted }">
-                <v-icon
-                  size="14"
-                  class="poll-option-icon me-2">
-                  {{ controlIcon(answer) }}
-                </v-icon>
-                <span
-                  :id="`poll-${poll.id}-answer-${index}`"
-                  class="vote-content"
-                  v-sanitized-html="answer.description"></span>
+          :class="{'poll-option-has-voters': hasVoters(answer)}"
+          class="poll-option-row">
+          <div
+            :role="poll.closed ? null : controlRole"
+            :tabindex="poll.closed ? null : 0"
+            :aria-checked="poll.closed ? null : String(!!answer.voted)"
+            :aria-disabled="poll.closed || canVote ? null : 'true'"
+            :aria-labelledby="poll.closed ? null : `poll-${poll.id}-answer-${index}`"
+            :aria-describedby="!poll.closed && poll.resultsVisible ? `poll-${poll.id}-count-${index}` : null"
+            :class="{ voteAnswer: true, 'poll-option-control': !poll.closed, [answer.class]: (answer.class) }"
+            @click="!poll.closed && handleVote(answer)"
+            @keydown.enter.space.prevent="!poll.closed && !$event.repeat && handleVote(answer)">
+            <template v-if="!poll.closed">
+              <div v-if="!poll.resultsVisible">
+                <div
+                  :title="!isSpaceMember && $t('activity.poll.not.space.member')"
+                  :class="{ 'answer-cant-vote': !canVote, 'answer-no-vote no-select': true, active: answer.voted }">
+                  <v-icon
+                    size="14"
+                    class="poll-option-icon me-2">
+                    {{ controlIcon(answer) }}
+                  </v-icon>
+                  <span
+                    :id="`poll-${poll.id}-answer-${index}`"
+                    class="vote-content"
+                    v-sanitized-html="answer.description"></span>
+                </div>
               </div>
-            </div>
-            <div v-else>
+              <div v-else>
+                <v-progress-linear
+                  color="transparent"
+                  height="20"
+                  :class="{ 'answer-cant-vote': !canVote, 'answer': true, selected: answer.voted }"
+                  rounded>
+                  <template>
+                    <div class="flex d-flex">
+                      <v-icon
+                        size="14"
+                        class="poll-option-icon me-2 my-auto">
+                        {{ controlIcon(answer) }}
+                      </v-icon>
+                      <span
+                        :id="`poll-${poll.id}-answer-${index}`"
+                        class="vote-content text-truncate"
+                        :title="answer.description"
+                        v-sanitized-html="answer.description"></span>
+                      <span
+                        :id="`poll-${poll.id}-count-${index}`"
+                        class="vote-count ms-auto ps-3"
+                        v-text="answer.votes"></span>
+                    </div>
+                  </template>
+                </v-progress-linear>
+              </div>
+              <span
+                :class="`voteBackground voteBackgroundPollCreator  ${!isSpaceMember && 'poll-creator-non-member'}`"
+                :title="!isSpaceMember && $t('activity.poll.not.space.member')"
+                :style="{ width: poll.resultsVisible ? gaugeWidth(answer) : '0%'}"></span>
+            </template>
+
+            <template v-else>
               <v-progress-linear
                 color="transparent"
                 height="20"
-                :class="{ 'answer-cant-vote': !canVote, 'answer': true, selected: answer.voted }"
+                class="answer final"
                 rounded>
                 <template>
                   <div class="flex d-flex">
+                    <!-- Several answers were allowed: the checkbox stays in front of the result, not clickable -->
                     <v-icon
+                      v-if="poll.multipleAnswers"
                       size="14"
-                      class="poll-option-icon me-2 my-auto">
+                      class="poll-option-icon me-2 my-auto"
+                      aria-hidden="true">
                       {{ controlIcon(answer) }}
                     </v-icon>
                     <span
-                      :id="`poll-${poll.id}-answer-${index}`"
-                      class="vote-content text-truncate"
+                      :class="isMostVoted(answer) ? 'vote-content-winning text-truncate':'vote-content text-truncate' "
                       :title="answer.description"
                       v-sanitized-html="answer.description"></span>
                     <span
-                      :id="`poll-${poll.id}-count-${index}`"
                       class="vote-count ms-auto ps-3"
                       v-text="answer.votes"></span>
                   </div>
                 </template>
               </v-progress-linear>
-            </div>
-            <span
-              :class="`voteBackground voteBackgroundPollCreator  ${!isSpaceMember && 'poll-creator-non-member'}`"
-              :title="!isSpaceMember && $t('activity.poll.not.space.member')"
-              :style="{ width: poll.resultsVisible ? gaugeWidth(answer) : '0%'}"></span>
-          </template>
-
-          <template v-else>
-            <v-progress-linear
-              color="transparent"
-              height="20"
-              class="answer final"
-              rounded>
-              <template>
-                <div class="flex d-flex">
-                  <!-- Several answers were allowed: the checkbox stays in front of the result, not clickable -->
-                  <v-icon
-                    v-if="poll.multipleAnswers"
-                    size="14"
-                    class="poll-option-icon me-2 my-auto"
-                    aria-hidden="true">
-                    {{ controlIcon(answer) }}
-                  </v-icon>
-                  <span
-                    :class="isMostVoted(answer) ? 'vote-content-winning text-truncate':'vote-content text-truncate' "
-                    :title="answer.description"
-                    v-sanitized-html="answer.description"></span>
-                  <span
-                    class="vote-count ms-auto ps-3"
-                    v-text="answer.votes"></span>
-                </div>
-              </template>
-            </v-progress-linear>
-            <span :class="{ voteBackground: true, selected: isMostVoted(answer) }" :style="{ width: gaugeWidth(answer) }"></span>
-          </template>
+              <span :class="{ voteBackground: true, selected: isMostVoted(answer) }" :style="{ width: gaugeWidth(answer) }"></span>
+            </template>
+          </div>
+          <poll-option-voters
+            v-if="hasVoters(answer)"
+            :poll-id="poll.id"
+            :option-name="optionName(answer)"
+            :voters="answer.voters"
+            :voters-count="answer.votersCount" />
         </div>
       </div>
       <div
@@ -223,6 +234,14 @@ export default {
     // The share of the voters who chose the option: with several answers, several gauges can be long at once
     gaugeWidth(answer) {
       return this.poll.totalVoters > 0 ? `${Math.min(100, answer.votes / this.poll.totalVoters * 100)}%` : '0%';
+    },
+    // Only the server decides: an option that has voters to show carries them, anonymous or hidden ones do not
+    hasVoters(answer) {
+      return !!answer.voters?.length;
+    },
+    // The name of the option as text, for the label of the avatars
+    optionName(answer) {
+      return new DOMParser().parseFromString(answer.description || '', 'text/html').body.textContent;
     },
     controlIcon(answer) {
       if (this.poll.multipleAnswers) {
