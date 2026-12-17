@@ -157,24 +157,37 @@ public class PollServiceImpl implements PollService {
     if (poll == null || !canViewPoll(space, currentIdentity)) {
       throw new ObjectNotFoundException(String.format("Poll %s not found for user %s", pollId, currentIdentity.getUserId()));
     }
-    long currentUserIdentityId = PollUtils.getUserIdentityId(identityManager, currentIdentity.getUserId());
+    // One instant for the whole view: a poll that is closed always shows its results
+    boolean ended = isEnded(poll, new Date());
+    // What the viewer chose is read once: it is the "voted" of every option and the right of a voter to see the results
+    List<Long> votedOptionIds = pollStorage.getVotedOptionIds(pollId,
+                                                              PollUtils.getUserIdentityId(identityManager,
+                                                                                          currentIdentity.getUserId()));
+    boolean resultsVisible = canSeeResults(poll, currentIdentity, ended, !votedOptionIds.isEmpty());
+    // The figures come from two aggregate queries, only for who may see them
+    Map<Long, Integer> votesByOption = resultsVisible ? pollStorage.countPollVotesByOption(pollId) : null;
+    Integer totalVoters = resultsVisible ? pollStorage.countPollVoters(pollId) : null;
     List<PollOptionView> options = pollStorage.getPollOptionsByPollId(pollId)
                                               .stream()
                                               .map(option -> new PollOptionView(option.getId(),
                                                                                 option.getDescription(),
-                                                                                pollStorage.countPollOptionTotalVotesByUser(option.getId(),
-                                                                                                                            currentUserIdentityId) > 0,
-                                                                                pollStorage.countPollOptionTotalVotes(option.getId())))
+                                                                                votedOptionIds.contains(option.getId()),
+                                                                                // An option nobody chose has no row: 0 votes
+                                                                                votesByOption == null ? null
+                                                                                                      : votesByOption.getOrDefault(option.getId(),
+                                                                                                                                   0)))
                                               .toList();
     Identity creator = identityManager.getIdentity(String.valueOf(poll.getCreatorId()));
     return new PollView(poll.getId(),
                         poll.getQuestion(),
                         poll.getEndDate(),
                         creator == null ? null : creator.getRemoteId(),
-                        !poll.getEndDate().after(new Date()),
+                        ended,
                         poll.isVotesVisible(),
                         poll.isMultipleAnswers(),
-                        options);
+                        options,
+                        resultsVisible,
+                        totalVoters);
   }
 
   @Override
@@ -193,7 +206,7 @@ public class PollServiceImpl implements PollService {
                                                      currentIdentity.getUserId(),
                                                      pollId));
     }
-    if (!poll.getEndDate().after(new Date())) {
+    if (isEnded(poll, new Date())) {
       throw new IllegalArgumentException("poll.closed");
     }
     // Read before the transaction, never inside it: a stale read can only refuse, as a published post is never scheduled again.
@@ -448,6 +461,33 @@ public class PollServiceImpl implements PollService {
                                               new Date(postedTime),
                                               new Date(postedTime + durationMillis),
                                               expectedEndDate);
+  }
+
+  @Override
+  public boolean canManagePoll(Poll poll, org.exoplatform.services.security.Identity currentIdentity) {
+    String userId = currentIdentity.getUserId();
+    // The space is the one of the poll: a manager of another space manages nothing here
+    Space pollSpace = spaceService.getSpaceById(String.valueOf(poll.getSpaceId()));
+    return PollUtils.getUserIdentityId(identityManager, userId) == poll.getCreatorId()
+        || spaceService.canManageSpace(pollSpace, userId);
+  }
+
+  @Override
+  public boolean canSeeResults(Poll poll, org.exoplatform.services.security.Identity currentIdentity) {
+    boolean voted = !pollStorage.getVotedOptionIds(poll.getId(),
+                                                   PollUtils.getUserIdentityId(identityManager, currentIdentity.getUserId()))
+                                .isEmpty();
+    return canSeeResults(poll, currentIdentity, isEnded(poll, new Date()), voted);
+  }
+
+  /** The rule itself, on what the caller already knows: the poll has ended, the user has a vote in it. */
+  private boolean canSeeResults(Poll poll, org.exoplatform.services.security.Identity currentIdentity, boolean ended, boolean voted) {
+    return ended || voted || canManagePoll(poll, currentIdentity);
+  }
+
+  /** A poll has ended once its end date is reached: the same test as the closed state of a poll. */
+  private boolean isEnded(Poll poll, Date now) {
+    return !poll.getEndDate().after(now);
   }
 
   private boolean canViewPoll(Space space, org.exoplatform.services.security.Identity currentIdentity) {

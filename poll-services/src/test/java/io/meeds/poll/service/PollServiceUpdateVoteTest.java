@@ -19,6 +19,8 @@
 package io.meeds.poll.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -286,6 +288,32 @@ public class PollServiceUpdateVoteTest extends BasePollTest { // NOSONAR
     assertEquals("poll.closed", e.getMessage());
     assertEquals(List.of(options.get(0)), selection(poll));
     assertEquals(List.of(), EVENTS);
+  }
+
+  @Test
+  public void aRemovalHidesTheResultsAgainFromAMemberButNotFromTheCreator() throws Exception {
+    Poll poll = createPoll(false, 2);
+    List<Long> options = optionIds(poll);
+    Identity creator = new Identity(TESTUSER_1);
+
+    PollView afterTheVote = pollService.updateVote(poll.getId(), List.of(options.get(0)), voter);
+    assertTrue(afterTheVote.isResultsVisible());
+    assertEquals(1, afterTheVote.getTotalVoters());
+    assertEquals(1, afterTheVote.getOptions().get(0).getVotes());
+
+    // The answer to the removal is the poll as the member now sees it: no counts left
+    PollView afterTheRemoval = pollService.updateVote(poll.getId(), List.of(), voter);
+    assertFalse(afterTheRemoval.isResultsVisible());
+    assertNull(afterTheRemoval.getTotalVoters());
+    afterTheRemoval.getOptions().forEach(option -> assertNull(option.getVotes()));
+    assertEquals(List.of(false, false), afterTheRemoval.getOptions().stream().map(PollOptionView::getVoted).toList());
+
+    // The creator removes their own vote and still sees the results
+    pollService.updateVote(poll.getId(), List.of(options.get(1)), creator);
+    PollView creatorAfterTheRemoval = pollService.updateVote(poll.getId(), List.of(), creator);
+    assertTrue(creatorAfterTheRemoval.isResultsVisible());
+    assertEquals(0, creatorAfterTheRemoval.getTotalVoters());
+    assertEquals(0, creatorAfterTheRemoval.getOptions().get(1).getVotes());
   }
 
   @Test

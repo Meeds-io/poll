@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -282,6 +283,48 @@ public class PollStorageTest extends BasePollTest { // NOSONAR
     return pollVote;
   }
 
+  @Test
+  public void aVoterIsCountedOnceWhateverTheNumberOfOptionsTheyChose() throws Exception { // NOSONAR
+    PollEntity pollEntity = createPollEntity();
+    PollOptionEntity first = createPollOptionEntity(pollEntity);
+    PollOptionEntity second = createPollOptionEntity(pollEntity);
+    PollOptionEntity third = createPollOptionEntity(pollEntity);
+    // One voter on two options, another on one, nobody on the third
+    createPollVoteEntity(first, STORED_VOTER_ID);
+    createPollVoteEntity(second, STORED_VOTER_ID);
+    createPollVoteEntity(first, STORED_VOTER_ID + 1);
+    // The votes of another poll are not counted
+    PollOptionEntity otherPollOption = createPollOptionEntity(createPollEntity());
+    createPollVoteEntity(otherPollOption, STORED_VOTER_ID + 2);
+
+    assertEquals(2, pollStorage.countPollVoters(pollEntity.getId()));
+    assertEquals(0, pollStorage.countPollVoters(createPollEntity().getId()));
+    assertEquals(3, pollStorage.countPollTotalVotes(pollEntity.getId()), "the votes are still counted per option chosen");
+    assertEquals(0, pollVoteDAO.countByPollOptionId(third.getId()));
+  }
+
+  @Test
+  public void theVotesOfAPollAreCountedPerOptionInOneQuery() throws Exception { // NOSONAR
+    PollEntity pollEntity = createPollEntity();
+    PollOptionEntity first = createPollOptionEntity(pollEntity);
+    PollOptionEntity second = createPollOptionEntity(pollEntity);
+    PollOptionEntity third = createPollOptionEntity(pollEntity);
+    createPollVoteEntity(first, STORED_VOTER_ID);
+    createPollVoteEntity(second, STORED_VOTER_ID);
+    createPollVoteEntity(first, STORED_VOTER_ID + 1);
+    PollOptionEntity otherPollOption = createPollOptionEntity(createPollEntity());
+    createPollVoteEntity(otherPollOption, STORED_VOTER_ID + 2);
+
+    Map<Long, Integer> votes = pollStorage.countPollVotesByOption(pollEntity.getId());
+
+    assertEquals(2, votes.get(first.getId()));
+    assertEquals(1, votes.get(second.getId()));
+    // An option nobody chose is not in the answer: the caller reads it as no vote
+    assertFalse(votes.containsKey(third.getId()));
+    assertFalse(votes.containsKey(otherPollOption.getId()));
+    assertEquals(2, votes.size());
+  }
+
   protected PollEntity createPollEntity() {
     Date createdDate = new Date(System.currentTimeMillis());
     Date endDate = new Date(11508484583260L);
@@ -301,10 +344,14 @@ public class PollStorageTest extends BasePollTest { // NOSONAR
   }
 
   protected PollVoteEntity createPollVoteEntity(PollOptionEntity pollOptionEntity) {
+    return createPollVoteEntity(pollOptionEntity, STORED_VOTER_ID);
+  }
+
+  protected PollVoteEntity createPollVoteEntity(PollOptionEntity pollOptionEntity, long voterId) {
     Date createdDate = new Date(System.currentTimeMillis());
     PollVoteEntity pollVoteEntity = new PollVoteEntity();
     pollVoteEntity.setPollOption(pollOptionEntity);
-    pollVoteEntity.setVoterId(STORED_VOTER_ID);
+    pollVoteEntity.setVoterId(voterId);
     pollVoteEntity.setVoteDate(createdDate);
     return pollVoteDAO.save(pollVoteEntity);
   }

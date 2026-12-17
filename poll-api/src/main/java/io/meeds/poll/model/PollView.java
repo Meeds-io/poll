@@ -52,4 +52,13 @@ public class PollView {
   private boolean              multipleAnswers;
 
   private List<PollOptionView> options;
+
+  /**
+   * Whether this user may see the results of the poll. When false, the number
+   * of voters and the votes of the options are null.
+   */
+  private boolean              resultsVisible;
+
+  /** The people who voted in the poll, each counted once. Null when the results are not visible to this user. */
+  private Integer              totalVoters;
 }

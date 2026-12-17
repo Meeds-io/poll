@@ -52,6 +52,24 @@ public interface PollVoteDAO extends JpaRepository<PollVoteEntity, Long> {
       """)
   long countByPollIdAndVoterId(Long pollId, long userId);
 
+  /** The people who voted in the poll: one, whatever the number of options they chose. */
+  @Query("""
+          SELECT COUNT(DISTINCT pv.voterId) FROM PollVote pv
+          INNER JOIN pv.pollOption po ON po.poll.id = ?1
+      """)
+  int countDistinctVotersByPollId(long pollId);
+
+  /**
+   * The votes of each option of the poll, in one query: pairs of option id and
+   * number of votes. An option nobody chose has no row.
+   */
+  @Query("""
+          SELECT po.id, COUNT(pv) FROM PollVote pv
+          INNER JOIN pv.pollOption po ON po.poll.id = ?1
+          GROUP BY po.id
+      """)
+  List<Object[]> countByPollIdGroupByOption(long pollId);
+
   @Query("""
           SELECT pv.pollOption.id FROM PollVote pv
           WHERE pv.pollOption.poll.id = :pollId
