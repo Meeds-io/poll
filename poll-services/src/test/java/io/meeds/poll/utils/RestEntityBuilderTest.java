@@ -45,6 +45,7 @@ import io.meeds.poll.model.PollOptionView;
 import io.meeds.poll.model.PollView;
 import io.meeds.poll.rest.model.PollOptionRestEntity;
 import io.meeds.poll.rest.model.PollRestEntity;
+import io.meeds.poll.rest.model.PollVoterRestEntity;
 import io.meeds.spring.AvailableIntegration;
 
 @ExtendWith({ SpringExtension.class, KernelExtension.class })
@@ -122,6 +123,34 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
   }
 
   @Test
+  public void testFromPollViewMapsTheVotersOfAnOption() {
+    // Given: two voters of an option, on a poll that shows them
+    PollView pollView = pollView("creator",
+                                 false,
+                                 true,
+                                 false,
+                                 List.of(new PollOptionView(2L,
+                                                            POLL_OPTION_DESCRIPTION,
+                                                            true,
+                                                            3,
+                                                            List.of(user1Identity, user2Identity),
+                                                            3)));
+
+    // When
+    PollOptionRestEntity option = RestEntityBuilder.fromPollView(pollView).getOptions().get(0);
+
+    // Then: what the avatar of a voter needs, and the number of voters to tell how many more there are
+    assertEquals(3, option.getVotersCount());
+    assertEquals(2, option.getVoters().size());
+    PollVoterRestEntity voter = option.getVoters().get(0);
+    assertEquals(user1Identity.getId(), voter.getId());
+    assertEquals(TESTUSER_1, voter.getUsername());
+    assertEquals(user1Identity.getProfile().getFullName(), voter.getFullName());
+    assertEquals(user1Identity.getProfile().getAvatarUrl(), voter.getAvatarUrl());
+    assertEquals(TESTUSER_2, option.getVoters().get(1).getUsername());
+  }
+
+  @Test
   public void testFromPollViewHidesWhatTheViewerCannotSee() {
     // Given: a view where the votes are not visible to the viewer
     PollView pollView = pollView(null, false, false, false, List.of(new PollOptionView(2L, POLL_OPTION_DESCRIPTION, null, null, null, null)));
@@ -133,6 +162,8 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
     JsonNode option = json.get("options").get(0);
     assertFalse(option.has("votes"));
     assertFalse(option.has("voted"));
+    assertFalse(option.has("voters"), "no identity when the view carries none");
+    assertFalse(option.has("votersCount"));
     assertFalse(json.has("creator"));
     assertEquals(false, json.get("closed").asBoolean());
     // An anonymous poll says so: the setting is always returned

@@ -139,6 +139,8 @@ class PollActivityProcessorTest {
     for (JsonNode option : json.get("options")) {
       assertFalse(option.has("votes"), "The cached poll must not carry vote counts");
       assertFalse(option.has("voted"), "The cached poll must not carry the viewer's vote");
+      assertFalse(option.has("voters"), "The cached poll must not carry who voted");
+      assertFalse(option.has("votersCount"), "The cached poll must not carry the number of voters");
     }
   }
 
