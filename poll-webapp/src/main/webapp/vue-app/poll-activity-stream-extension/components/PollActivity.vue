@@ -32,6 +32,7 @@ Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
         <div
           v-for="(answer, index) in answers"
           :key="index"
+          :class="{'poll-option-has-voters': hasVoters(answer)}"
           class="poll-option-row">
           <div
             :role="poll.closed ? null : controlRole"
