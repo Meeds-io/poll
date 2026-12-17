@@ -153,11 +153,11 @@ public class PollServiceResultsRightsTest extends BasePollTest { // NOSONAR
     Identity member = new Identity(TESTUSER_2);
     Identity outsider = new Identity(TESTUSER_3);
 
-    // One second before the end: the poll is open
+    // One minute before the end: the poll is open
     setEndDate(poll, new Date(System.currentTimeMillis() + 60_000L));
     assertFalse(pollService.canSeeResults(getPoll(poll), member), "an open poll shows nothing to a member who did not vote");
 
-    // At the end, and after it: the poll has ended
+    // Just after the end, and a minute after it: the poll has ended
     setEndDate(poll, new Date());
     assertTrue(pollService.canSeeResults(getPoll(poll), member), "the poll ends at its end date");
     setEndDate(poll, new Date(System.currentTimeMillis() - 60_000L));

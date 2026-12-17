@@ -103,8 +103,9 @@ public interface PollService {
 
   /**
    * Whether a user manages a poll: the user created it, or manages the space
-   * it was posted in (a manager of that space, or a super manager, that is a
-   * platform administrator, who needs not be a member). Only the space of the
+   * it was posted in (a manager of that space, or a super manager of it: a
+   * platform administrator, or a user with the administration permissions of
+   * its space template, who needs not be a member). Only the space of the
    * poll counts, never another one. It does not check that the user may read
    * the poll: the caller does, first.
    *
