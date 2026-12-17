@@ -67,7 +67,9 @@ public class RestEntityBuilder {
                                   .map(voter -> new PollVoterRestEntity(voter.getId(),
                                                                         voter.getRemoteId(),
                                                                         voter.getProfile().getFullName(),
-                                                                        voter.getProfile().getAvatarUrl()))
+                                                                        voter.getProfile().getAvatarUrl(),
+                                                                        voter.isEnable(),
+                                                                        voter.isDeleted()))
                                   .toList();
   }
 

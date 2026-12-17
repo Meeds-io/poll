@@ -22,6 +22,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -33,6 +36,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
+
+import org.exoplatform.social.core.identity.model.Identity;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -120,6 +125,37 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
     assertEquals(POLL_OPTION_DESCRIPTION, option.getDescription());
     assertEquals(3, option.getVotes());
     assertEquals(Boolean.TRUE, option.getVoted());
+  }
+
+  @Test
+  public void testFromPollViewTellsWhetherAVoterIsEnabledOrDeleted() {
+    // Given: an enabled account, a disabled one and a deleted one, as social gives them
+    Identity disabled = mock(Identity.class, RETURNS_DEEP_STUBS);
+    when(disabled.isEnable()).thenReturn(false);
+    Identity deleted = mock(Identity.class, RETURNS_DEEP_STUBS);
+    when(deleted.isEnable()).thenReturn(false);
+    when(deleted.isDeleted()).thenReturn(true);
+    PollView pollView = pollView("creator",
+                                 false,
+                                 true,
+                                 false,
+                                 List.of(new PollOptionView(2L,
+                                                            POLL_OPTION_DESCRIPTION,
+                                                            true,
+                                                            3,
+                                                            List.of(user1Identity, disabled, deleted),
+                                                            3)));
+
+    // When
+    List<PollVoterRestEntity> voters = RestEntityBuilder.fromPollView(pollView).getOptions().get(0).getVoters();
+
+    // Then: the avatar needs no request to know it
+    assertTrue(voters.get(0).isEnabled());
+    assertFalse(voters.get(0).isDeleted());
+    assertFalse(voters.get(1).isEnabled());
+    assertFalse(voters.get(1).isDeleted());
+    assertFalse(voters.get(2).isEnabled());
+    assertTrue(voters.get(2).isDeleted());
   }
 
   @Test

@@ -207,7 +207,8 @@ public class PollServiceImpl implements PollService {
     return pollStorage.getMostRecentVoterIds(optionId, FIRST_VOTERS_COUNT)
                       .stream()
                       .map(voterId -> identityManager.getIdentity(String.valueOf(voterId)))
-                      // A voter whose identity is gone is left out, the count stays the one of the votes
+                      // A voter id with no identity is left out, the count stays the one of the votes. The identity of a deleted account
+                      // exists: it is sent with its deleted state
                       .filter(Objects::nonNull)
                       .toList();
   }

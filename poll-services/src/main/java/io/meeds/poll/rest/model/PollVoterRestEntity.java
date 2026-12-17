@@ -1,7 +1,7 @@
 /*
  * This file is part of the Meeds project (https://meeds.io/).
  * 
- * Copyright (C) 2022 Meeds Association contact@meeds.io
+ * Copyright (C) 2026 Meeds Association contact@meeds.io
  * 
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Lesser General Public
@@ -39,4 +39,10 @@ public class PollVoterRestEntity {
   private String fullName;
 
   private String avatarUrl;
+
+  /** Whether the account is enabled: a disabled account shows as such, not with its picture. */
+  private boolean enabled;
+
+  /** Whether the account is deleted: social keeps the identity of a deleted account. */
+  private boolean deleted;
 }
