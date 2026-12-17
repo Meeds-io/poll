@@ -46,7 +46,7 @@
     </div>
     <span
       v-show="seeAllShown"
-      class="poll-option-voters-see-all text-caption primary--text font-weight-bold text-no-wrap"
+      class="poll-option-voters-see-all text-subtitle-font-size primary--text font-weight-bold text-no-wrap"
       v-text="$t('activity.poll.voters.seeAll')"></span>
   </div>
 </template>
