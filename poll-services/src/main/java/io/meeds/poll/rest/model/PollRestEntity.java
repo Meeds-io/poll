@@ -65,4 +65,10 @@ public class PollRestEntity {
 
   /** Whether a voter may choose several options, chosen at creation; absent on a creation means single choice. */
   private Boolean                    multipleAnswers;
+
+  /** Whether the viewer may see the results; absent in the activity, which is the same for every viewer. */
+  private Boolean                    resultsVisible;
+
+  /** The people who voted, each counted once; absent when the viewer may not see the results. */
+  private Integer                    totalVoters;
 }

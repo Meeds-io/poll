@@ -99,9 +99,6 @@
           -webkit-transition: color .2s ease-in-out;
           -moz-transition: color .2s ease-in-out;
         }
-        .vote-content-poll-creator {
-          color: white;
-        }
         &.active {
           background: @primaryColor;
           .vote-content {
@@ -109,10 +106,6 @@
           }
         }
       }
-      .creator-not-voted {
-	    border: 2px solid @primaryColor;
-        border-radius: 5px;
-	  }
       .answer-cant-vote {
 	    opacity: 0.5;
 	  }
@@ -127,11 +120,7 @@
           z-index: 1;
           font-weight: bold;
         }
-        .vote-percent {
-          font-weight: bold;
-          min-width: 51px;
-          display: inline-block;
-          margin:0 10px;
+        .vote-count {
           position: relative;
           z-index: 1;
         }
@@ -145,6 +134,7 @@
         // The option content is laid over the gauge: this padding keeps the radio or checkbox off the border.
         // Only for the options of an open poll: a finished poll has no control to keep off the border.
         &.poll-option-control .v-progress-linear__content {
+          box-sizing: border-box;
           padding-inline-start: 12px;
         }
         .voteBackground {
@@ -167,6 +157,7 @@
         .voteBackgroundPollCreator {
           height: 85%;
           margin: 2px 2px;
+          max-width: calc(100% - 4px);
         }
         .poll-creator-non-member {
           opacity: 0.68;

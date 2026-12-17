@@ -96,14 +96,9 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
   @Test
   public void testFromPollView() {
     // Given
-    PollView pollView = new PollView(1L,
-                                     "q1",
-                                     endDate,
-                                     "creator",
-                                     true,
-                                     true,
-                                     true,
-                                     List.of(new PollOptionView(2L, POLL_OPTION_DESCRIPTION, true, 3)));
+    PollView pollView = pollView("creator", true, true, true, List.of(new PollOptionView(2L, POLL_OPTION_DESCRIPTION, true, 3)));
+    pollView.setResultsVisible(true);
+    pollView.setTotalVoters(5);
 
     // When
     PollRestEntity pollRestEntity = RestEntityBuilder.fromPollView(pollView);
@@ -116,6 +111,8 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
     assertEquals(Boolean.TRUE, pollRestEntity.getClosed());
     assertEquals(Boolean.TRUE, pollRestEntity.getVotesVisible());
     assertEquals(Boolean.TRUE, pollRestEntity.getMultipleAnswers());
+    assertEquals(Boolean.TRUE, pollRestEntity.getResultsVisible());
+    assertEquals(5, pollRestEntity.getTotalVoters());
     assertEquals(1, pollRestEntity.getOptions().size());
     PollOptionRestEntity option = pollRestEntity.getOptions().get(0);
     assertEquals(2L, option.getId());
@@ -127,14 +124,7 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
   @Test
   public void testFromPollViewHidesWhatTheViewerCannotSee() {
     // Given: a view where the votes are not visible to the viewer
-    PollView pollView = new PollView(1L,
-                                     "q1",
-                                     endDate,
-                                     null,
-                                     false,
-                                     false,
-                                     false,
-                                     List.of(new PollOptionView(2L, POLL_OPTION_DESCRIPTION, null, null)));
+    PollView pollView = pollView(null, false, false, false, List.of(new PollOptionView(2L, POLL_OPTION_DESCRIPTION, null, null)));
 
     // When
     JsonNode json = JsonMapper.builder().build().valueToTree(RestEntityBuilder.fromPollView(pollView));
@@ -148,6 +138,9 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
     // An anonymous poll says so: the setting is always returned
     assertEquals(false, json.get("votesVisible").asBoolean());
     assertEquals(false, json.get("multipleAnswers").asBoolean());
+    // Whether the results are visible is always said; the figures are absent, not 0
+    assertEquals(false, json.get("resultsVisible").asBoolean());
+    assertFalse(json.has("totalVoters"));
   }
 
   @Test
@@ -236,4 +229,51 @@ public class RestEntityBuilderTest extends BasePollTest { // NOSONAR
     assertEquals(1, options.size());
     assertEquals(POLL_OPTION_DESCRIPTION, options.get(0).getDescription());
   }
+
+  @Test
+  public void testFromPollViewShowsTheFiguresEvenWhenTheyAreZero() {
+    // A viewer who may see the results of a poll nobody voted for: 0 is a figure, it is not hidden
+    PollView pollView = pollView("creator", false, false, false, List.of(new PollOptionView(2L, POLL_OPTION_DESCRIPTION, false, 0)));
+    pollView.setResultsVisible(true);
+    pollView.setTotalVoters(0);
+
+    JsonNode json = JsonMapper.builder().build().valueToTree(RestEntityBuilder.fromPollView(pollView));
+
+    assertEquals(true, json.get("resultsVisible").asBoolean());
+    assertTrue(json.has("totalVoters"));
+    assertEquals(0, json.get("totalVoters").asInt());
+    assertTrue(json.get("options").get(0).has("votes"));
+    assertEquals(0, json.get("options").get(0).get("votes").asInt());
+  }
+
+  @Test
+  public void testFromPollNeverCarriesTheResults() {
+    // The poll of the activity is cached for every viewer: neither the verdict nor the figures are in it
+    Poll poll = new Poll();
+    poll.setId(1L);
+    poll.setEndDate(endDate);
+
+    JsonNode json = JsonMapper.builder().build().valueToTree(RestEntityBuilder.fromPoll(poll, List.of()));
+
+    assertFalse(json.has("resultsVisible"));
+    assertFalse(json.has("totalVoters"));
+  }
+
+  private PollView pollView(String creator,
+                            boolean closed,
+                            boolean votesVisible,
+                            boolean multipleAnswers,
+                            List<PollOptionView> options) {
+    PollView pollView = new PollView();
+    pollView.setId(1L);
+    pollView.setQuestion("q1");
+    pollView.setEndDate(endDate);
+    pollView.setCreator(creator);
+    pollView.setClosed(closed);
+    pollView.setVotesVisible(votesVisible);
+    pollView.setMultipleAnswers(multipleAnswers);
+    pollView.setOptions(options);
+    return pollView;
+  }
+
 }

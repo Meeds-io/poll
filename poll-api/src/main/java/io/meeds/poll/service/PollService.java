@@ -102,6 +102,34 @@ public interface PollService {
   PollView getPollView(long pollId, Identity currentIdentity) throws ObjectNotFoundException;
 
   /**
+   * Whether a user manages a poll: the user created it, or manages the space
+   * it was posted in (a manager of that space, or a super manager of it: a
+   * platform administrator, or a user with the administration permissions of
+   * its space template, who needs not be a member). Only the space of the
+   * poll counts, never another one. It does not check that the user may read
+   * the poll: the caller does, first.
+   *
+   * @param poll the {@link Poll}
+   * @param currentIdentity User identity
+   * @return true when the user created the poll or manages its space
+   */
+  boolean canManagePoll(Poll poll, Identity currentIdentity);
+
+  /**
+   * Whether a user may see the results of a poll, that is the number of votes
+   * of its options and of its voters: the poll has ended (its end date is
+   * reached), or the user has a vote in it, or the user manages it (see
+   * {@link #canManagePoll(Poll, Identity)}). Removing the vote of a user who
+   * does not manage the poll hides the results of an open poll again. It does
+   * not check that the user may read the poll: the caller does, first.
+   *
+   * @param poll the {@link Poll}
+   * @param currentIdentity User identity
+   * @return true when the user may see the results of the poll
+   */
+  boolean canSeeResults(Poll poll, Identity currentIdentity);
+
+  /**
    * Replaces the selection of the user on a poll by the given options, in one
    * transaction: an empty list removes the vote. {@code meeds.poll.votePoll} is
    * broadcast when the user goes from no vote to a vote, again after removing
