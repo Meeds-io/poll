@@ -35,11 +35,14 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.social.core.activity.model.ExoSocialActivity;
@@ -57,6 +60,7 @@ import io.meeds.poll.model.PollOption;
 import io.meeds.poll.model.PollOptionView;
 import io.meeds.poll.model.PollView;
 import io.meeds.poll.model.PollVote;
+import io.meeds.poll.storage.PollStorage;
 import io.meeds.poll.utils.PollUtils;
 import io.meeds.spring.AvailableIntegration;
 
@@ -1200,6 +1204,114 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
 
     assertEquals(List.of(TESTUSER_2), first.getVoters().stream().map(voter -> voter.getRemoteId()).toList());
     assertEquals(2, first.getVotersCount(), "the count stays the one of the votes");
+  }
+
+  @Test
+  public void getOptionVotersGivesAPageTheMostRecentVoteFirst() throws Exception {
+    org.exoplatform.services.security.Identity creator = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    Poll poll = createPollWithVotes(true, creator);
+    PollOption option = pollService.getPollOptionsByPollId(poll.getId(), creator).get(0);
+    // Four voters: root is the oldest vote, testuser1 the most recent
+    long now = System.currentTimeMillis();
+    voteAt(option, "root", new Date(now - 4000L));
+    voteAt(option, TESTUSER_3, new Date(now - 3000L));
+    voteAt(option, TESTUSER_2, new Date(now - 2000L));
+    voteAt(option, TESTUSER_1, new Date(now - 1000L));
+
+    assertEquals(List.of(TESTUSER_1, TESTUSER_2, TESTUSER_3, "root"), votersPage(poll, option, 0, 10, creator));
+    assertEquals(List.of(TESTUSER_1, TESTUSER_2), votersPage(poll, option, 0, 2, creator));
+    assertEquals(List.of(TESTUSER_3, "root"), votersPage(poll, option, 2, 10, creator), "the second page starts after the first");
+    assertEquals(List.of(TESTUSER_2, TESTUSER_3), votersPage(poll, option, 1, 2, creator), "an offset is not a multiple of the limit");
+    assertTrue(votersPage(poll, option, 4, 10, creator).isEmpty());
+    assertTrue(votersPage(poll, option, 0, 0, creator).isEmpty());
+    assertEquals(List.of(TESTUSER_1, TESTUSER_2, TESTUSER_3, "root"),
+                 votersPage(poll, option, -5, 10, creator),
+                 "a negative offset is the first page");
+  }
+
+  @Test
+  public void getOptionVotersAsksForTenVotersAtMostWhateverTheLimit() throws Exception {
+    org.exoplatform.services.security.Identity creator = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    Poll poll = createPollWithVotes(true, creator);
+    PollOption option = pollService.getPollOptionsByPollId(poll.getId(), creator).get(0);
+    voteAt(option, TESTUSER_1, new Date());
+    // The accounts of the tests are four: the cap is seen on what the service asks the storage for
+    PollServiceImpl target = AopTestUtils.getUltimateTargetObject(pollService);
+    PollStorage real = (PollStorage) ReflectionTestUtils.getField(target, "pollStorage");
+    // The storage is a proxy: the spy is made on its target
+    PollStorage spy = Mockito.spy((PollStorage) AopTestUtils.getUltimateTargetObject(real));
+    ReflectionTestUtils.setField(target, "pollStorage", spy);
+    try {
+      pollService.getOptionVoters(poll.getId(), option.getId(), 3, 500, creator);
+      Mockito.verify(spy).getMostRecentVoterIds(option.getId(), 3, 10);
+    } finally {
+      ReflectionTestUtils.setField(target, "pollStorage", real);
+    }
+  }
+
+  private List<String> votersPage(Poll poll,
+                                  PollOption option,
+                                  int offset,
+                                  int limit,
+                                  org.exoplatform.services.security.Identity viewer) throws Exception {
+    return pollService.getOptionVoters(poll.getId(), option.getId(), offset, limit, viewer)
+                      .stream()
+                      .map(voter -> voter.getRemoteId())
+                      .toList();
+  }
+
+  @Test
+  public void getOptionVotersIsRefusedOnAnAnonymousPollToEveryone() throws Exception {
+    org.exoplatform.services.security.Identity creator = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    org.exoplatform.services.security.Identity member = new org.exoplatform.services.security.Identity(TESTUSER_2);
+    org.exoplatform.services.security.Identity manager = new org.exoplatform.services.security.Identity("root");
+    Poll poll = createPollWithVotes(false, creator);
+    PollOption option = pollService.getPollOptionsByPollId(poll.getId(), creator).get(0);
+    voteAt(option, TESTUSER_1, new Date());
+    voteAt(option, TESTUSER_2, new Date());
+
+    // The creator, a voter and a manager of the space alike, open or ended
+    for (org.exoplatform.services.security.Identity viewer : List.of(creator, member, manager)) {
+      assertThrows(IllegalAccessException.class, () -> pollService.getOptionVoters(poll.getId(), option.getId(), 0, 10, viewer));
+    }
+    endPoll(poll);
+    assertThrows(IllegalAccessException.class, () -> pollService.getOptionVoters(poll.getId(), option.getId(), 0, 10, creator));
+  }
+
+  @Test
+  public void getOptionVotersIsRefusedWhileTheResultsAreHidden() throws Exception {
+    org.exoplatform.services.security.Identity creator = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    org.exoplatform.services.security.Identity member = new org.exoplatform.services.security.Identity(TESTUSER_2);
+    Poll poll = createPollWithVotes(true, creator);
+    List<PollOption> options = pollService.getPollOptionsByPollId(poll.getId(), creator);
+    voteAt(options.get(0), TESTUSER_1, new Date());
+
+    // A member who has not voted: the poll shows its voters, but not to this member yet
+    assertThrows(IllegalAccessException.class,
+                 () -> pollService.getOptionVoters(poll.getId(), options.get(0).getId(), 0, 10, member));
+
+    // The creator who has not voted sees them; so does the member once the member voted
+    assertEquals(1, pollService.getOptionVoters(poll.getId(), options.get(0).getId(), 0, 10, new org.exoplatform.services.security.Identity("root")).size());
+    pollService.updateVote(poll.getId(), List.of(options.get(1).getId()), member);
+    assertEquals(1, pollService.getOptionVoters(poll.getId(), options.get(0).getId(), 0, 10, member).size());
+  }
+
+  @Test
+  public void getOptionVotersIsNotFoundForAnUnknownPollAnOptionOfAnotherPollOrAViewerWhoCannotReadThePoll() throws Exception {
+    org.exoplatform.services.security.Identity creator = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    org.exoplatform.services.security.Identity outsider = new org.exoplatform.services.security.Identity(TESTUSER_3);
+    Poll poll = createPollWithVotes(true, creator);
+    Poll other = createPollWithVotes(true, creator);
+    PollOption option = pollService.getPollOptionsByPollId(poll.getId(), creator).get(0);
+    PollOption optionOfOther = pollService.getPollOptionsByPollId(other.getId(), creator).get(0);
+    voteAt(option, TESTUSER_1, new Date());
+
+    assertThrows(ObjectNotFoundException.class, () -> pollService.getOptionVoters(0L, option.getId(), 0, 10, creator));
+    assertThrows(ObjectNotFoundException.class, () -> pollService.getOptionVoters(poll.getId(), 0L, 0, 10, creator));
+    assertThrows(ObjectNotFoundException.class,
+                 () -> pollService.getOptionVoters(poll.getId(), optionOfOther.getId(), 0, 10, creator),
+                 "an option is read through its own poll only");
+    assertThrows(ObjectNotFoundException.class, () -> pollService.getOptionVoters(poll.getId(), option.getId(), 0, 10, outsider));
   }
 
   private void assertNoVoter(PollView view) {

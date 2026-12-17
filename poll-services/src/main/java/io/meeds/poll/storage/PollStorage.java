@@ -137,7 +137,12 @@ public class PollStorage {
 
   /** The identity ids of the last people who chose the option, the most recent vote first. */
   public List<Long> getMostRecentVoterIds(long pollOptionId, int limit) {
-    return pollVoteDAO.findVoterIdsByOptionId(pollOptionId, PageRequest.of(0, limit));
+    return getMostRecentVoterIds(pollOptionId, 0, limit);
+  }
+
+  /** A page of the identity ids of the people who chose the option, the most recent vote first, from the offset-th. */
+  public List<Long> getMostRecentVoterIds(long pollOptionId, int offset, int limit) {
+    return pollVoteDAO.findVoterIdsByOptionId(pollOptionId, new OffsetPageRequest(offset, limit));
   }
 
   public boolean didVote(long currentUserIdentityId, Long pollId) {

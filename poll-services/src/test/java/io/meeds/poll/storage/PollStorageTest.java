@@ -348,6 +348,24 @@ public class PollStorageTest extends BasePollTest { // NOSONAR
     assertTrue(pollStorage.getMostRecentVoterIds(createPollOptionEntity(pollEntity).getId(), 3).isEmpty());
   }
 
+  @Test
+  public void aPageOfTheVotersOfAnOptionStartsWhereTheOffsetSays() throws Exception { // NOSONAR
+    PollEntity pollEntity = createPollEntity();
+    PollOptionEntity option = createPollOptionEntity(pollEntity);
+    long now = System.currentTimeMillis();
+    // Five voters, the most recent first: +5, +4, +3, +2, +1
+    for (int i = 1; i <= 5; i++) {
+      createPollVoteEntity(option, STORED_VOTER_ID + i, new Date(now + i * 1000L));
+    }
+
+    assertEquals(List.of(STORED_VOTER_ID + 5, STORED_VOTER_ID + 4), pollStorage.getMostRecentVoterIds(option.getId(), 0, 2));
+    // An offset that is not a multiple of the size: the page starts at the third voter
+    assertEquals(List.of(STORED_VOTER_ID + 3, STORED_VOTER_ID + 2, STORED_VOTER_ID + 1),
+                 pollStorage.getMostRecentVoterIds(option.getId(), 2, 3));
+    assertEquals(List.of(STORED_VOTER_ID + 2, STORED_VOTER_ID + 1), pollStorage.getMostRecentVoterIds(option.getId(), 3, 10));
+    assertTrue(pollStorage.getMostRecentVoterIds(option.getId(), 5, 10).isEmpty());
+  }
+
   protected PollEntity createPollEntity() {
     Date createdDate = new Date(System.currentTimeMillis());
     Date endDate = new Date(11508484583260L);

@@ -199,6 +199,40 @@ public class PollServiceImpl implements PollService {
                         totalVoters);
   }
 
+  @Override
+  public List<Identity> getOptionVoters(long pollId,
+                                        long optionId,
+                                        int offset,
+                                        int limit,
+                                        org.exoplatform.services.security.Identity currentIdentity) throws ObjectNotFoundException,
+                                                                                                    IllegalAccessException {
+    Poll poll = pollStorage.getPollById(pollId);
+    Space space = poll == null ? null : spaceService.getSpaceById(String.valueOf(poll.getSpaceId()));
+    PollOption option = pollStorage.getPollOptionById(optionId);
+    // The poll, the option and the right to read are told apart by nothing: a poll or an option is never revealed
+    if (poll == null || !canViewPoll(space, currentIdentity) || option == null || option.getPollId() != pollId) {
+      throw new ObjectNotFoundException(String.format("Option %s of poll %s not found for user %s",
+                                                      optionId,
+                                                      pollId,
+                                                      currentIdentity.getUserId()));
+    }
+    // Who voted is never given on an anonymous poll, and only to who sees the results
+    if (!poll.isVotesVisible() || !canSeeResults(poll, currentIdentity)) {
+      throw new IllegalAccessException(String.format("User %s may not see the voters of poll %s",
+                                                     currentIdentity.getUserId(),
+                                                     pollId));
+    }
+    int pageSize = Math.min(limit, MAX_VOTERS_PAGE);
+    if (pageSize <= 0) {
+      return List.of();
+    }
+    return pollStorage.getMostRecentVoterIds(optionId, Math.max(offset, 0), pageSize)
+                      .stream()
+                      .map(voterId -> identityManager.getIdentity(String.valueOf(voterId)))
+                      .filter(Objects::nonNull)
+                      .toList();
+  }
+
   /** The identities of the most recent voters of an option: one query, and none for an option nobody chose. */
   private List<Identity> getFirstVoters(long optionId, int votes) {
     if (votes == 0) {
