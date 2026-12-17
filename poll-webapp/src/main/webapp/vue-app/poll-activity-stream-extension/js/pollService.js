@@ -47,6 +47,13 @@ export const getPollById = (pollId) => {
   }).then(handleResponse);
 };
 
+export const getOptionVoters = (pollId, optionId, offset, limit) => {
+  return fetch(`/poll/rest/polls/${pollId}/options/${optionId}/voters?offset=${offset}&limit=${limit}`, {
+    credentials: 'include',
+    method: 'GET',
+  }).then(handleResponse);
+};
+
 export const updateVote = (pollId, optionIds) => {
   return fetch(`/poll/rest/polls/${pollId}/vote`, {
     headers: {
