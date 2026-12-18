@@ -106,6 +106,25 @@ class PollVotersCsvTest {
   }
 
   @Test
+  void theDownloadHeaderGivesAnAsciiNameAndTheEncodedName() {
+    assertEquals("attachment; filename=\"20261205_Which topic_voters list.csv\"; "
+        + "filename*=UTF-8''20261205_Which%20topic_voters%20list.csv",
+                 PollVotersCsv.contentDisposition("20261205_Which topic_voters list.csv"));
+    // A letter that is not ASCII is one "_" in the plain name and its UTF-8 bytes in the encoded one
+    assertEquals("attachment; filename=\"20261205__ __voters list.csv\"; "
+        + "filename*=UTF-8''20261205_%D9%85%20%C3%A9_voters%20list.csv",
+                 PollVotersCsv.contentDisposition("20261205_\u0645 \u00E9_voters list.csv"));
+  }
+
+  @Test
+  void theDownloadHeaderCannotBeEndedByTheName() {
+    String header = PollVotersCsv.contentDisposition("a\"b\\c\r\nSet-Cookie: x'y(z)*.csv");
+    assertFalse(header.contains("\r") || header.contains("\n"));
+    assertEquals("attachment; filename=\"a_b_c__Set-Cookie: x'y(z)*.csv\"; "
+        + "filename*=UTF-8''a%22b%5Cc%0D%0ASet-Cookie%3A%20x%27y%28z%29%2A.csv", header);
+  }
+
+  @Test
   void theQuestionIsCutAtOneHundredCharactersWithoutSplittingACharacter() {
     String name = PollVotersCsv.fileName(DAY, "a".repeat(150), SUFFIX);
     assertEquals("20261205_" + "a".repeat(100) + "_voters list.csv", name);
