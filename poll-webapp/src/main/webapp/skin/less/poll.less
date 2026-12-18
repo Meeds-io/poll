@@ -151,6 +151,26 @@
           // Over the content of the row (the gauge puts it at 2), so that a click lands on the group and not on the vote
           z-index: 3;
           border-radius: 12px;
+          // Both views in one cell: the box keeps the same size whichever is shown
+          display: inline-grid;
+          align-items: center;
+          justify-items: center;
+          > * {
+            grid-row: 1;
+            grid-column: 1;
+          }
+          // No transition on the hidden view: the avatars have one, which would keep them on screen after the "+N" bubble is gone
+          .poll-option-voters-hidden {
+            visibility: hidden;
+            &, * {
+              transition: none;
+            }
+          }
+          // The "+N" bubble is capped at +99 by the platform: two digits fit in the circle at this size
+          .notDisplayedIdentities {
+            font-size: 11px;
+            letter-spacing: -0.5px;
+          }
           &:focus-visible {
             outline: 2px solid @primaryColor;
             outline-offset: 2px;
