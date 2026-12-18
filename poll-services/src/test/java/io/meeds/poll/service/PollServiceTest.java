@@ -1279,6 +1279,17 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
   }
 
   @Test
+  public void getOptionVotersIsGivenToTheCreatorWhoHasNotVoted() throws Exception {
+    org.exoplatform.services.security.Identity creator = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    Poll poll = createPollWithVotes(true, creator);
+    PollOption option = pollService.getPollOptionsByPollId(poll.getId(), creator).get(0);
+    voteAt(option, TESTUSER_2, new Date());
+
+    // The creator is not a manager of the space and has no vote: the creator alone opens the list
+    assertEquals(List.of(TESTUSER_2), votersPage(poll, option, 0, 10, creator));
+  }
+
+  @Test
   public void getOptionVotersIsRefusedWhileTheResultsAreHidden() throws Exception {
     org.exoplatform.services.security.Identity creator = new org.exoplatform.services.security.Identity(TESTUSER_1);
     org.exoplatform.services.security.Identity member = new org.exoplatform.services.security.Identity(TESTUSER_2);
@@ -1290,7 +1301,7 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
     assertThrows(IllegalAccessException.class,
                  () -> pollService.getOptionVoters(poll.getId(), options.get(0).getId(), 0, 10, member));
 
-    // The creator who has not voted sees them; so does the member once the member voted
+    // A manager of the space who has not voted sees them; so does the member once the member voted
     assertEquals(1, pollService.getOptionVoters(poll.getId(), options.get(0).getId(), 0, 10, new org.exoplatform.services.security.Identity("root")).size());
     pollService.updateVote(poll.getId(), List.of(options.get(1).getId()), member);
     assertEquals(1, pollService.getOptionVoters(poll.getId(), options.get(0).getId(), 0, 10, member).size());
