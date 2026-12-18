@@ -124,6 +124,7 @@
           position: relative;
           z-index: 1;
           box-sizing: border-box;
+          // No "+" in a calc(): the minified skin drops its spaces, which makes the calc() invalid
           min-width: calc(~"2em - -12px");
           text-align: end;
         }
