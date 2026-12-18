@@ -20,7 +20,7 @@
   <!-- One focusable button for the whole group: the click is captured, so that no avatar follows its profile link -->
   <div
     :aria-label="$t('activity.poll.voters.ariaLabel', {0: optionName})"
-    class="poll-option-voters d-flex align-center"
+    class="poll-option-voters"
     role="button"
     tabindex="0"
     @mouseenter="seeAllShown = true"
@@ -29,9 +29,9 @@
     @focusout="seeAllShown = false"
     @click.capture.stop.prevent="openVotes"
     @keydown.enter.space.prevent.stop="openVotes">
-    <!-- The avatars are only for the eyes: the group is the button above. They stay mounted under "See All": mounting them again would read each user again -->
+    <!-- The avatars are only for the eyes: the group is the button above. Both views share the same box, so that showing one never moves the pointer out of the group -->
     <div
-      v-show="!seeAllShown"
+      :class="{'poll-option-voters-hidden': seeAllShown}"
       class="poll-option-voters-avatars"
       aria-hidden="true"
       inert>
@@ -45,7 +45,7 @@
         compact />
     </div>
     <span
-      v-show="seeAllShown"
+      :class="{'poll-option-voters-hidden': !seeAllShown}"
       class="poll-option-voters-see-all text-subtitle-font-size primary--text font-weight-bold text-no-wrap"
       v-text="$t('activity.poll.voters.seeAll')"></span>
   </div>
@@ -76,7 +76,6 @@ export default {
   }),
   computed: {
     users() {
-      // The shape that the avatar of the platform reads: with every one of these keys present, it asks the server for nothing
       return this.voters.map(this.$pollUtils.voterIdentity);
     },
   },
