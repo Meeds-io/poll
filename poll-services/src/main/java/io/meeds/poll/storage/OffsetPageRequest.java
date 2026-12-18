@@ -48,6 +48,12 @@ class OffsetPageRequest extends AbstractPageRequest {
   }
 
   @Override
+  public boolean hasPrevious() {
+    // The page number is fixed at 0: only the offset says whether there is a row before
+    return offset > 0;
+  }
+
+  @Override
   public Pageable next() {
     return new OffsetPageRequest(offset + getPageSize(), getPageSize());
   }
