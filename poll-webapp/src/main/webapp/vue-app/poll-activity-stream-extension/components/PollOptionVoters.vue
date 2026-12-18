@@ -77,16 +77,7 @@ export default {
   computed: {
     users() {
       // The shape that the avatar of the platform reads: with every one of these keys present, it asks the server for nothing
-      return this.voters.map(voter => ({
-        id: voter.id,
-        username: voter.username,
-        fullname: voter.fullName,
-        avatar: voter.avatarUrl,
-        enabled: voter.enabled,
-        deleted: voter.deleted,
-        primaryProperty: null,
-        external: null,
-      }));
+      return this.voters.map(this.$pollUtils.voterIdentity);
     },
   },
   methods: {

@@ -56,7 +56,7 @@
                 :key="voter.id"
                 class="pollVotesDrawerVoter">
                 <exo-user-avatar
-                  :identity="identityOf(voter)"
+                  :identity="$pollUtils.voterIdentity(voter)"
                   :popover="false"
                   extra-class="my-2" />
               </li>
@@ -173,19 +173,6 @@ export default {
     // The name of the option as text, for the label of "See more"
     optionName(option) {
       return new DOMParser().parseFromString(option.description || '', 'text/html').body.textContent;
-    },
-    // The shape that the avatar of the platform reads: with every one of these keys present, it asks the server for nothing
-    identityOf(voter) {
-      return {
-        id: voter.id,
-        username: voter.username,
-        fullname: voter.fullName,
-        avatar: voter.avatarUrl,
-        enabled: voter.enabled,
-        deleted: voter.deleted,
-        primaryProperty: null,
-        external: null,
-      };
     },
   },
 };
