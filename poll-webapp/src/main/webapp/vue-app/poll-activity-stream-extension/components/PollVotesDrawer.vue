@@ -134,6 +134,10 @@ export default {
     },
     async readPage(option) {
       const page = this.pages[option.id];
+      // A second request while a page is on its way would read the same offset and skip the next ten voters
+      if (page.loading) {
+        return;
+      }
       const loadId = this.loadId;
       page.loading = true;
       try {
