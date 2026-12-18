@@ -151,6 +151,59 @@ public class PollRest  {
     }
   }
 
+  @GetMapping(path = "{id}/options/{optionId}/voters", produces = MediaType.APPLICATION_JSON_VALUE)
+  @Secured("users")
+  @Operation(summary = "Get a page of the voters of an option", method = "GET",
+             description = "This gets the people who chose an option, the most recent vote first, ten at most. It is refused on an anonymous poll and while the user may not see the results.")
+  @ApiResponses(value = { @ApiResponse(responseCode = "200", description = "A page of voters, empty past the last one"),
+                          @ApiResponse(responseCode = "400", description = "An id, an offset or a limit that is not a number"),
+                          @ApiResponse(responseCode = "403", description = "An anonymous poll, or results the user may not see yet"),
+                          @ApiResponse(responseCode = "404",
+                                       description = "Poll or option not found, or poll not viewable by the user"),
+                          @ApiResponse(responseCode = "500", description = "Internal server error"), })
+  public ResponseEntity<?> getOptionVoters(
+                                           @Parameter(description = "Poll id", required = true)
+                                           @PathVariable("id")
+                                           String pollId,
+                                           @Parameter(description = "Option id, an option of this poll", required = true)
+                                           @PathVariable("optionId")
+                                           String optionId,
+                                           @Parameter(description = "Number of voters to skip")
+                                           @RequestParam(name = "offset", defaultValue = "0")
+                                           String offset,
+                                           @Parameter(description = "Number of voters wanted, ten at most")
+                                           @RequestParam(name = "limit", defaultValue = "10")
+                                           String limit) {
+    Identity currentIdentity = ConversationState.getCurrent().getIdentity();
+    // Parsed here rather than by Spring, whose 400 would carry no Cache-Control
+    try {
+      return ResponseEntity.ok()
+                           .cacheControl(NO_STORE)
+                           .body(RestEntityBuilder.fromVoters(pollService.getOptionVoters(Long.parseLong(pollId),
+                                                                                          Long.parseLong(optionId),
+                                                                                          Integer.parseInt(offset),
+                                                                                          Integer.parseInt(limit),
+                                                                                          currentIdentity)));
+    } catch (ObjectNotFoundException e) {
+      LOG.debug("User '{}' attempts to get the voters of option {} of poll {}, absent or not viewable by them",
+                currentIdentity.getUserId(),
+                optionId,
+                pollId);
+      return ResponseEntity.notFound().cacheControl(NO_STORE).build();
+    } catch (IllegalAccessException e) {
+      LOG.debug("User '{}' attempts to get the voters of poll {} that they may not see", currentIdentity.getUserId(), pollId);
+      return ResponseEntity.status(HttpStatus.FORBIDDEN).cacheControl(NO_STORE).build();
+    } catch (NumberFormatException e) {
+      LOG.debug("User '{}' attempts to get the voters of a poll with the non numeric parameter {}/{}/{}/{}",
+                currentIdentity.getUserId(),
+                pollId,
+                optionId,
+                offset,
+                limit);
+      return ResponseEntity.badRequest().cacheControl(NO_STORE).build();
+    }
+  }
+
   @PutMapping(path = "{id}/vote", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
   @Secured("users")
   @Operation(summary = "Vote in a poll", method = "PUT",

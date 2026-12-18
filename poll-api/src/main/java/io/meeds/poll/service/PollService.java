@@ -31,6 +31,9 @@ import org.exoplatform.social.core.space.model.Space;
 import java.util.List;
 
 public interface PollService {
+
+  /** A page of the voters of an option is this many voters at most. */
+  int MAX_VOTERS_PAGE = 10;
   /**
    * Creates a new poll
    *
@@ -100,6 +103,30 @@ public interface PollService {
    *           is not revealed
    */
   PollView getPollView(long pollId, Identity currentIdentity) throws ObjectNotFoundException;
+
+  /**
+   * Gets a page of the people who chose an option of a poll, the most recent
+   * vote first. A page is {@value #MAX_VOTERS_PAGE} voters at most, whatever
+   * the limit asked. A voter whose identity is gone is left out of the page.
+   *
+   * @param pollId technical identifier of a {@link Poll}
+   * @param optionId technical identifier of an option of this poll
+   * @param offset number of voters to skip, 0 when negative
+   * @param limit number of voters wanted, capped at {@value #MAX_VOTERS_PAGE}
+   * @param currentIdentity User identity getting the voters
+   * @return the identities of the voters of the page
+   * @throws ObjectNotFoundException when the poll doesn't exist, when the
+   *           user is not allowed to view it, or when the option is not an
+   *           option of this poll
+   * @throws IllegalAccessException when the poll is anonymous, or when the
+   *           user may not see the results of the poll yet
+   */
+  List<org.exoplatform.social.core.identity.model.Identity> getOptionVoters(long pollId,
+                                                                           long optionId,
+                                                                           int offset,
+                                                                           int limit,
+                                                                           Identity currentIdentity) throws ObjectNotFoundException,
+                                                                                                     IllegalAccessException;
 
   /**
    * Whether a user manages a poll: the user created it, or manages the space

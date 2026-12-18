@@ -18,9 +18,11 @@ package io.meeds.poll.rest;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -40,6 +42,7 @@ import org.springframework.http.ResponseEntity;
 import org.exoplatform.commons.exception.ObjectNotFoundException;
 import org.exoplatform.services.security.ConversationState;
 import org.exoplatform.services.security.Identity;
+import org.exoplatform.social.core.identity.model.Profile;
 
 import io.meeds.poll.model.Poll;
 import io.meeds.poll.model.PollView;
@@ -47,6 +50,7 @@ import io.meeds.poll.model.PollVoteConflictException;
 import io.meeds.poll.rest.model.PollOptionRestEntity;
 import io.meeds.poll.rest.model.PollRestEntity;
 import io.meeds.poll.rest.model.PollVoteRestEntity;
+import io.meeds.poll.rest.model.PollVoterRestEntity;
 import io.meeds.poll.service.PollService;
 
 /**
@@ -204,6 +208,53 @@ class PollRestTest {
     // Digits only, but beyond a long: refused the same way, never with the text of the parsing error
     assertRefusal(pollRest.updateVote("99999999999999999999", new PollVoteRestEntity(List.of(7L))), 400, null);
     verify(pollService, never()).updateVote(anyLong(), any(), any());
+  }
+
+  @Test
+  void getOptionVotersAnswers200WithThePageAndNoStore() throws Exception {
+    org.exoplatform.social.core.identity.model.Identity voter = mock(org.exoplatform.social.core.identity.model.Identity.class);
+    Profile profile = mock(Profile.class);
+    when(voter.getId()).thenReturn("12");
+    when(voter.getRemoteId()).thenReturn("ann");
+    when(voter.getProfile()).thenReturn(profile);
+    when(profile.getFullName()).thenReturn("Ann Example");
+    when(profile.getAvatarUrl()).thenReturn("/avatar/ann");
+    when(pollService.getOptionVoters(POLL_ID, 7L, 10, 10, viewer)).thenReturn(List.of(voter));
+
+    ResponseEntity<?> response = pollRest.getOptionVoters(String.valueOf(POLL_ID), "7", "10", "10");
+
+    assertEquals(200, response.getStatusCode().value());
+    assertNoStore(response);
+    List<?> body = (List<?>) response.getBody();
+    assertEquals(1, body.size());
+    PollVoterRestEntity entity = (PollVoterRestEntity) body.get(0);
+    assertEquals("12", entity.getId());
+    assertEquals("ann", entity.getUsername());
+    assertEquals("Ann Example", entity.getFullName());
+    assertEquals("/avatar/ann", entity.getAvatarUrl());
+  }
+
+  @Test
+  void getOptionVotersNotFoundAnswers404WithNoStore() throws Exception {
+    when(pollService.getOptionVoters(POLL_ID, 7L, 0, 10, viewer)).thenThrow(new ObjectNotFoundException("not found"));
+
+    assertRefusal(pollRest.getOptionVoters(String.valueOf(POLL_ID), "7", "0", "10"), 404, null);
+  }
+
+  @Test
+  void getOptionVotersOfAnAnonymousPollOrHiddenResultsAnswers403WithNoStore() throws Exception {
+    when(pollService.getOptionVoters(POLL_ID, 7L, 0, 10, viewer)).thenThrow(new IllegalAccessException("anonymous"));
+
+    assertRefusal(pollRest.getOptionVoters(String.valueOf(POLL_ID), "7", "0", "10"), 403, null);
+  }
+
+  @Test
+  void getOptionVotersWithANonNumericParameterAnswers400WithNoStore() throws Exception {
+    assertRefusal(pollRest.getOptionVoters("abc", "7", "0", "10"), 400, null);
+    assertRefusal(pollRest.getOptionVoters(String.valueOf(POLL_ID), "abc", "0", "10"), 400, null);
+    assertRefusal(pollRest.getOptionVoters(String.valueOf(POLL_ID), "7", "abc", "10"), 400, null);
+    assertRefusal(pollRest.getOptionVoters(String.valueOf(POLL_ID), "7", "0", "abc"), 400, null);
+    verify(pollService, never()).getOptionVoters(anyLong(), anyLong(), anyInt(), anyInt(), any());
   }
 
   private static void assertRefusal(ResponseEntity<?> response, int status, String code) {

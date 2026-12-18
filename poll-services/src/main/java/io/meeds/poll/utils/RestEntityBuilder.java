@@ -61,7 +61,7 @@ public class RestEntityBuilder {
     return pollRestEntity;
   }
 
-  private static List<PollVoterRestEntity> fromVoters(List<Identity> voters) {
+  public static List<PollVoterRestEntity> fromVoters(List<Identity> voters) {
     return voters == null ? null
                           : voters.stream()
                                   .map(voter -> new PollVoterRestEntity(voter.getId(),
