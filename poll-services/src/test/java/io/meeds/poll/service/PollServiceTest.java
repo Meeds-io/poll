@@ -1167,6 +1167,28 @@ public class PollServiceTest extends BasePollTest { // NOSONAR
   }
 
   @Test
+  public void getPollViewTellsWhoCanExportTheVoters() throws Exception {
+    org.exoplatform.services.security.Identity creator = new org.exoplatform.services.security.Identity(TESTUSER_1);
+    org.exoplatform.services.security.Identity member = new org.exoplatform.services.security.Identity(TESTUSER_2);
+    org.exoplatform.services.security.Identity manager = new org.exoplatform.services.security.Identity("root");
+    Poll visible = createPollWithVotes(true, creator);
+    Poll anonymous = createPollWithVotes(false, creator);
+
+    // Who may close the poll, on a poll that shows who voted: the creator and a manager of the space
+    assertTrue(pollService.getPollView(visible.getId(), creator).isCanExport());
+    assertTrue(pollService.getPollView(visible.getId(), manager).isCanExport());
+    assertFalse(pollService.getPollView(visible.getId(), member).isCanExport());
+    // An anonymous poll is never exported, whoever asks
+    assertFalse(pollService.getPollView(anonymous.getId(), creator).isCanExport());
+    assertFalse(pollService.getPollView(anonymous.getId(), manager).isCanExport());
+
+    // Open or closed
+    endPoll(visible);
+    assertTrue(pollService.getPollView(visible.getId(), creator).isCanExport());
+    assertFalse(pollService.getPollView(visible.getId(), member).isCanExport());
+  }
+
+  @Test
   public void getPollViewGivesNoVoterWhileTheResultsAreHidden() throws Exception {
     org.exoplatform.services.security.Identity creator = new org.exoplatform.services.security.Identity(TESTUSER_1);
     org.exoplatform.services.security.Identity member = new org.exoplatform.services.security.Identity(TESTUSER_2);
