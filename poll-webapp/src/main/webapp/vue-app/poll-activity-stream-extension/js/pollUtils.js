@@ -29,3 +29,15 @@ export const getRemainingDate = {
     return parseInt((t2-t1)/(60*1000));
   }
 };
+
+// The shape that the avatar of the platform reads: with every one of these keys present, it asks the server for nothing
+export const voterIdentity = voter => ({
+  id: voter.id,
+  username: voter.username,
+  fullname: voter.fullName,
+  avatar: voter.avatarUrl,
+  enabled: voter.enabled,
+  deleted: voter.deleted,
+  primaryProperty: null,
+  external: null,
+});
