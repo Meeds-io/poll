@@ -22,6 +22,7 @@
     ref="pollVotesDrawer"
     id="pollVotesDrawer"
     :right="!$vuetify.rtl"
+    allow-expand
     disable-pull-to-refresh>
     <template slot="title">
       <span class="pollVotesDrawerTitle" v-text="$t('activity.poll.votesDrawer.title')"></span>
@@ -35,9 +36,9 @@
           v-text="$t('activity.poll.votesDrawer.error')"></div>
         <template v-if="poll">
           <div
-            class="pollVotesDrawerQuestion text-header"
+            class="pollVotesDrawerQuestion text-body font-weight-bold"
             v-sanitized-html="poll.question"></div>
-          <div class="pollVotesDrawerTotal text-subtitle mt-1" v-text="totalLabel"></div>
+          <div class="pollVotesDrawerTotal text-subtitle mt-1" v-text="votersLabel(poll.totalVoters)"></div>
           <section
             v-for="option in options"
             :key="option.id"
@@ -46,9 +47,9 @@
             <div class="d-flex align-center">
               <span
                 :id="`pollVotesDrawerOption-${option.id}`"
-                class="pollVotesDrawerOptionName text-header text-start flex-grow-1 text-break"
+                class="pollVotesDrawerOptionName text-body font-weight-bold text-start flex-grow-1 text-break"
                 v-sanitized-html="option.description"></span>
-              <span class="pollVotesDrawerOptionCount text-subtitle ps-3" v-text="option.votersCount"></span>
+              <span class="pollVotesDrawerOptionCount text-subtitle ps-3" v-text="votersLabel(option.votersCount)"></span>
             </div>
             <ul class="pollVotesDrawerVoters pa-0 ma-0">
               <li
@@ -58,7 +59,9 @@
                 <exo-user-avatar
                   :identity="$pollUtils.voterIdentity(voter)"
                   :popover="false"
-                  extra-class="my-2" />
+                  :size="28"
+                  extra-class="my-2"
+                  text-style />
               </li>
             </ul>
             <v-btn
@@ -92,10 +95,6 @@ export default {
   computed: {
     options() {
       return this.poll?.options || [];
-    },
-    totalLabel() {
-      return this.$t(this.poll.totalVoters === 1 ? 'activity.poll.single.voter.label' : 'activity.poll.many.voters.label',
-        {0: this.poll.totalVoters});
     },
   },
   created() {
@@ -156,6 +155,9 @@ export default {
       } finally {
         page.loading = false;
       }
+    },
+    votersLabel(count) {
+      return this.$t(count === 1 ? 'activity.poll.single.voter.label' : 'activity.poll.many.voters.label', {0: count});
     },
     seeMore(option) {
       this.error = false;
