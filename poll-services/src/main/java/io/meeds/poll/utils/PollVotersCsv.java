@@ -18,6 +18,7 @@
  */
 package io.meeds.poll.utils;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -88,6 +89,33 @@ public final class PollVotersCsv {
    */
   public static String fileName(LocalDate exportDay, String question, String suffix) {
     return exportDay.format(DateTimeFormatter.BASIC_ISO_DATE) + "_" + cleanQuestion(question) + "_" + suffix + ".csv";
+  }
+
+  /**
+   * @param fileName the name of the file, as built by
+   *          {@link #fileName(LocalDate, String, String)}
+   * @return the value of the header that makes the browser save the file: a
+   *         plain ASCII name for the old clients, and the name itself encoded
+   *         in UTF-8 (RFC 5987) for the others. Nothing in it can end the
+   *         header, whatever the name.
+   */
+  public static String contentDisposition(String fileName) {
+    StringBuilder ascii = new StringBuilder();
+    fileName.codePoints().forEach(codePoint -> ascii.append(isPlainAscii(codePoint) ? (char) codePoint : '_'));
+    StringBuilder encoded = new StringBuilder();
+    for (byte b : fileName.getBytes(StandardCharsets.UTF_8)) {
+      int unit = b & 0xFF;
+      if (unit < 0x80 && (Character.isLetterOrDigit(unit) || "!#$&+-.^_`|~".indexOf(unit) >= 0)) {
+        encoded.append((char) unit);
+      } else {
+        encoded.append(String.format("%%%02X", unit));
+      }
+    }
+    return "attachment; filename=\"" + ascii + "\"; filename*=UTF-8''" + encoded;
+  }
+
+  private static boolean isPlainAscii(int codePoint) {
+    return codePoint >= 0x20 && codePoint < 0x7F && codePoint != '"' && codePoint != '\\';
   }
 
   private static String cleanQuestion(String question) {
