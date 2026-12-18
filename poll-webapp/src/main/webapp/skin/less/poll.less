@@ -124,7 +124,8 @@
           position: relative;
           z-index: 1;
           box-sizing: border-box;
-          min-width: calc(~"12px + 2em");
+          // No "+" in a calc(): the minified skin drops its spaces, which makes the calc() invalid
+          min-width: calc(~"2em - -12px");
           text-align: end;
         }
         &:hover {
@@ -137,7 +138,7 @@
         margin-top: 10px;
         // The room of the voters (three avatars and "+N"): the text of the option stops before them, never under them
         &.poll-option-has-voters .vote-count {
-          min-width: calc(~"12px + 2em + 100px");
+          min-width: calc(~"2em - -112px");
         }
         .voteAnswer {
           margin-top: 0;
@@ -146,7 +147,7 @@
           position: absolute;
           top: 50%;
           // Before the number of voters, whose width is fixed below
-          inset-inline-end: calc(~"12px + 2em");
+          inset-inline-end: calc(~"2em - -12px");
           transform: translateY(-50%);
           // Over the content of the row (the gauge puts it at 2), so that a click lands on the group and not on the vote
           z-index: 3;
@@ -206,7 +207,7 @@
         .voteBackgroundPollCreator {
           height: 85%;
           margin: 2px 2px;
-          max-width: calc(100% - 4px);
+          max-width: calc(~"100% - 4px");
         }
         .poll-creator-non-member {
           opacity: 0.68;
