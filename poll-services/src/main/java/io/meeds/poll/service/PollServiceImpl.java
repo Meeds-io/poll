@@ -196,7 +196,8 @@ public class PollServiceImpl implements PollService {
                         poll.isMultipleAnswers(),
                         options,
                         resultsVisible,
-                        totalVoters);
+                        totalVoters,
+                        poll.isVotesVisible() && canManagePoll(poll, currentIdentity));
   }
 
   @Override
